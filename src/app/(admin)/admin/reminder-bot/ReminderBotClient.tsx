@@ -334,9 +334,10 @@ export default function ReminderBotClient() {
                 className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900"
               >
                 <option value="daily">Harian</option>
-                <option value="weekly">Mingguan</option>
-                <option value="h_minus_1">H-1</option>
-                <option value="h_minus_3">H-3</option>
+                <option value="weekly">Mingguan (Senin)</option>
+                <option value="h_minus_1">H-1 (1 hari sebelum jadwal)</option>
+                <option value="h_minus_2">H-2 (2 hari sebelum jadwal)</option>
+                <option value="h_minus_3">H-3 (3 hari sebelum jadwal)</option>
               </select>
             </div>
             <div>

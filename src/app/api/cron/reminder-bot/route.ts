@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { programs } from "@/db/schema";
 import { inArray } from "drizzle-orm";
 import { getWhatsAppProvider, renderReminderTemplate } from "@/lib/reminder-bot/provider";
+import { shouldSendReminderToday } from "@/lib/reminder-bot/schedule";
 
 function verifyCronAuth(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -52,6 +53,10 @@ async function handleCron(req: Request) {
   const results = [];
 
   for (const prog of selectedPrograms) {
+    if (!shouldSendReminderToday(prog.schedule, settings.frequency)) {
+      results.push({ programId: prog.id, queued: false, skippedReason: "schedule_not_matched" });
+      continue;
+    }
     const dedupKey = `prog-${prog.id}-${todayWib}`;
     const message = renderReminderTemplate(settings.messageTemplate, prog);
     const res = await adapter.enqueueGroupMessage({
