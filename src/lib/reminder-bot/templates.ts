@@ -81,3 +81,32 @@ export function resolveTemplate(
 
   return { text: DEFAULT_TEMPLATES.universal[channel], source: "Fallback" };
 }
+
+export function renderReminderTemplate(
+  template: string,
+  program: {
+    name: string;
+    schedule?: string | null;
+    customStatus?: string | null;
+    status: string;
+    description?: string | null;
+    objective?: string | null;
+    bidangName?: string | null;
+    tagKabid?: string | null;
+    channel?: "group" | "dm";
+  }
+): string {
+  const fallbackTag =
+    program.channel === "dm"
+      ? `Kabid *${program.bidangName || "Bidang"}*`
+      : program.tagKabid || "";
+
+  return template
+    .replace(/\{\{program_name\}\}/g, program.name)
+    .replace(/\{\{schedule\}\}/g, program.schedule || "Belum dijadwalkan")
+    .replace(/\{\{status\}\}/g, program.customStatus || program.status)
+    .replace(/\{\{description\}\}/g, program.description || "-")
+    .replace(/\{\{objective\}\}/g, program.objective || "-")
+    .replace(/\{\{bidang\}\}/g, program.bidangName || "-")
+    .replace(/\{\{tag_kabid\}\}/g, program.channel === "dm" ? fallbackTag : program.tagKabid || "");
+}

@@ -7,8 +7,8 @@ import {
   MILESTONE_LABELS,
   MilestoneKey,
   resolveTemplate,
+  renderReminderTemplate,
 } from "@/lib/reminder-bot/templates";
-import { renderReminderTemplate } from "@/lib/reminder-bot/provider";
 
 interface TemplateManagerProps {
   messageTemplate: string;
