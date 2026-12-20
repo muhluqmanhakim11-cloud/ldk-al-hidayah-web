@@ -62,31 +62,11 @@ async function heartbeatAndProcessJobs() {
       for (const job of data.jobs) {
         try {
           const payload = { text: job.message };
-          let targetJid = job.targetGroupId;
+          const targetJid = job.targetGroupId;
           let warningNote = "";
 
-          if (!targetJid.endsWith("@g.us")) {
-            const phone = targetJid.split("@")[0];
-            const [waCheck] = await sock.onWhatsApp(phone);
-            if (!waCheck || !waCheck.exists) {
-              throw new Error(`Nomor ${phone} tidak terdaftar di WhatsApp`);
-            }
-            targetJid = waCheck.jid;
-            await sock.presenceSubscribe(targetJid).catch(() => {});
-            await sock.assertSessions([targetJid], true).catch(() => {});
-          } else if (Array.isArray(job.mentions) && job.mentions.length > 0) {
-            try {
-              const meta = await sock.groupMetadata(targetJid);
-              const hasMember = job.mentions.some((m) =>
-                meta.participants.some((p) => p.id === m || p.phoneNumber === m)
-              );
-              payload.mentions = job.mentions;
-              if (!hasMember) {
-                warningNote = "Terkirim (catatan: peserta grup memakai LID)";
-              }
-            } catch {
-              payload.mentions = job.mentions;
-            }
+          if (targetJid.endsWith("@g.us") && Array.isArray(job.mentions) && job.mentions.length > 0) {
+            payload.mentions = job.mentions;
           }
 
           await sock.sendMessage(targetJid, payload);
