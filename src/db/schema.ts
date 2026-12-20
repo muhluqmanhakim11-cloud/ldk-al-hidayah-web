@@ -8,6 +8,7 @@ import {
   integer,
   pgEnum,
   unique,
+  jsonb,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
@@ -701,6 +702,54 @@ export const reels = pgTable('reels', {
 
 export type Reel = typeof reels.$inferSelect;
 export type NewReel = typeof reels.$inferInsert;
+
+// --- LDK REMINDER BOT ---
+export const reminderBotSettings = pgTable('reminder_bot_settings', {
+  id: serial('id').primaryKey(),
+  isEnabled: boolean('is_enabled').default(false).notNull(),
+  testMode: boolean('test_mode').default(true).notNull(),
+  provider: varchar('provider', { length: 50 }).default('baileys_worker').notNull(),
+  botPhoneNumber: varchar('bot_phone_number', { length: 30 }),
+  targetGroupId: varchar('target_group_id', { length: 100 }),
+  targetGroupName: varchar('target_group_name', { length: 255 }),
+  frequency: varchar('frequency', { length: 30 }).default('daily').notNull(),
+  sendHourWib: integer('send_hour_wib').default(8).notNull(),
+  messageTemplate: text('message_template').default(
+    'Assalamu\'alaikum Wr. Wb.\n\nPengingat Program Kerja LDK Al-Hidayah:\n📌 *{{program_name}}*\n🗓️ Jadwal: {{schedule}}\n📊 Status: {{status}}\n\nMohon kesiapan seluruh pengurus. Jazakumullahu khairan.'
+  ).notNull(),
+  selectedProgramIds: jsonb('selected_program_ids').$type<number[]>().default([]).notNull(),
+  workerStatus: varchar('worker_status', { length: 30 }).default('disconnected').notNull(),
+  workerQrCode: text('worker_qr_code'),
+  workerLastSeenAt: timestamp('worker_last_seen_at'),
+  availableGroups: jsonb('available_groups').$type<Array<{ id: string; subject: string }>>().default([]).notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const reminderBotOutbox = pgTable('reminder_bot_outbox', {
+  id: serial('id').primaryKey(),
+  programId: integer('program_id').references(() => programs.id, { onDelete: 'set null' }),
+  targetGroupId: varchar('target_group_id', { length: 100 }).notNull(),
+  message: text('message').notNull(),
+  dedupKey: varchar('dedup_key', { length: 150 }).unique(),
+  triggeredBy: varchar('triggered_by', { length: 30 }).default('cron').notNull(),
+  status: varchar('status', { length: 20 }).default('pending').notNull(),
+  attempts: integer('attempts').default(0).notNull(),
+  lastError: text('last_error'),
+  sentAt: timestamp('sent_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const reminderBotLogs = pgTable('reminder_bot_logs', {
+  id: serial('id').primaryKey(),
+  programId: integer('program_id').references(() => programs.id, { onDelete: 'set null' }),
+  targetGroupId: varchar('target_group_id', { length: 100 }).notNull(),
+  message: text('message').notNull(),
+  status: varchar('status', { length: 20 }).notNull(),
+  providerResponse: text('provider_response'),
+  triggeredBy: varchar('triggered_by', { length: 30 }).default('cron').notNull(),
+  dedupKey: varchar('dedup_key', { length: 150 }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
 
 
 

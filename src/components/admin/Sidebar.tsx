@@ -7,7 +7,7 @@ import {
   CalendarDays, Image as ImageIcon, FileText, 
   Settings, Menu, X, Landmark, Flag, Globe, LogOut, Megaphone,
   Layers, ChevronDown, ChevronRight, Tags, Wallet, FileDown, HeartHandshake, BarChart3,
-  Film
+  Film, Bot
 } from "lucide-react";
 import { Session } from "next-auth";
 import { signOut } from "next-auth/react";
@@ -115,6 +115,7 @@ export default function Sidebar({ session, isOpen, setIsOpen, vercelBadgeUrl }: 
     { name: "Running Text", href: "/admin/running-text", icon: FileText, show: isSuperAdmin || isKominfo },
     { name: "Hero Images", href: "/admin/hero-images", icon: ImageIcon, show: isSuperAdmin || isKominfo },
     { name: "Catatan Ketua", href: "/admin/ketua/catatan", icon: FileText, show: isSuperAdmin },
+    { name: "LDK Reminder Bot", href: "/admin/reminder-bot", icon: Bot, show: isSuperAdmin },
   ].filter(m => m.show);
 
   // Division Specific Menus

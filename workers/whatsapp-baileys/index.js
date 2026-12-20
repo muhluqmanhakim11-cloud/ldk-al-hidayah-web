@@ -1,0 +1,125 @@
+require("dotenv").config();
+const {
+  default: makeWASocket,
+  useMultiFileAuthState,
+  DisconnectReason,
+} = require("@whiskeysockets/baileys");
+const QRCode = require("qrcode");
+
+const BACKEND_URL = (process.env.BACKEND_URL || "http://localhost:3000").replace(/\/$/, "");
+const WORKER_SECRET = process.env.WORKER_SECRET || "";
+const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS || 10000);
+
+if (!WORKER_SECRET) {
+  console.error("ERROR: WORKER_SECRET belum diset di .env");
+  process.exit(1);
+}
+
+let sock = null;
+let currentStatus = "disconnected";
+let currentQrDataUrl = null;
+let cachedGroups = [];
+
+async function postJson(path, body) {
+  const res = await fetch(`${BACKEND_URL}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${WORKER_SECRET}`,
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} on ${path}`);
+  }
+  return res.json();
+}
+
+async function refreshGroups() {
+  if (!sock || currentStatus !== "connected") return;
+  try {
+    const groupsObj = await sock.groupFetchAllParticipating();
+    cachedGroups = Object.values(groupsObj).map((g) => ({
+      id: g.id,
+      subject: g.subject || g.id,
+    }));
+  } catch (err) {
+    console.error("Gagal mengambil daftar grup:", err.message);
+  }
+}
+
+async function heartbeatAndProcessJobs() {
+  try {
+    const data = await postJson("/api/worker/whatsapp/heartbeat", {
+      status: currentStatus,
+      qrCode: currentQrDataUrl,
+      groups: cachedGroups,
+    });
+
+    if (currentStatus === "connected" && Array.isArray(data.jobs) && data.jobs.length > 0) {
+      for (const job of data.jobs) {
+        try {
+          await sock.sendMessage(job.targetGroupId, { text: job.message });
+          await postJson("/api/worker/whatsapp/ack", {
+            outboxId: job.id,
+            success: true,
+            providerResponse: "Terkirim oleh Baileys Worker",
+          });
+          console.log(`[OK] Pesan outbox #${job.id} terkirim ke ${job.targetGroupId}`);
+        } catch (sendErr) {
+          await postJson("/api/worker/whatsapp/ack", {
+            outboxId: job.id,
+            success: false,
+            error: sendErr.message,
+          });
+          console.error(`[FAIL] Pesan outbox #${job.id} gagal:`, sendErr.message);
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Heartbeat error:", err.message);
+  }
+}
+
+async function startWorker() {
+  const { state, saveCreds } = await useMultiFileAuthState("./auth_info");
+
+  sock = makeWASocket({
+    auth: state,
+    printQRInTerminal: true,
+  });
+
+  sock.ev.on("creds.update", saveCreds);
+
+  sock.ev.on("connection.update", async (update) => {
+    const { connection, lastDisconnect, qr } = update;
+
+    if (qr) {
+      currentStatus = "qr_ready";
+      currentQrDataUrl = await QRCode.toDataURL(qr);
+      console.log("QR Code siap dipindai dari Dashboard SUPER_ADMIN atau terminal.");
+    }
+
+    if (connection === "open") {
+      currentStatus = "connected";
+      currentQrDataUrl = null;
+      console.log("WhatsApp Worker terhubung!");
+      await refreshGroups();
+    }
+
+    if (connection === "close") {
+      currentStatus = "disconnected";
+      const statusCode = lastDisconnect?.error?.output?.statusCode;
+      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+      console.log("Koneksi terputus. Reconnect:", shouldReconnect);
+      if (shouldReconnect) {
+        setTimeout(startWorker, 5000);
+      } else {
+        console.log("Sesi logged out. Hapus folder ./auth_info untuk pairing ulang.");
+      }
+    }
+  });
+}
+
+startWorker();
+setInterval(heartbeatAndProcessJobs, POLL_INTERVAL_MS);
