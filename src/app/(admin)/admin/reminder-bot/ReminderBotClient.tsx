@@ -420,18 +420,6 @@ export default function ReminderBotClient() {
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">
-              Template Pesan (variabel: {"{{program_name}}"}, {"{{schedule}}"}, {"{{status}}"}, {"{{bidang}}"}, {"{{tag_kabid}}"})
-            </label>
-            <textarea
-              rows={4}
-              value={settings.messageTemplate}
-              onChange={(e) => setSettings({ ...settings, messageTemplate: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-transparent font-mono"
-            />
-          </div>
-
           <button
             onClick={() => handleSendNow()}
             disabled={sendingNow || !settings.targetGroupId}
