@@ -62,26 +62,32 @@ async function heartbeatAndProcessJobs() {
       for (const job of data.jobs) {
         try {
           const payload = { text: job.message };
+          let targetJid = job.targetGroupId;
           let warningNote = "";
-          if (Array.isArray(job.mentions) && job.mentions.length > 0) {
-            if (job.targetGroupId.endsWith("@g.us")) {
-              try {
-                const meta = await sock.groupMetadata(job.targetGroupId);
-                const memberIds = new Set(meta.participants.map((p) => p.id));
-                const validMentions = job.mentions.filter((m) => memberIds.has(m));
-                if (validMentions.length > 0) {
-                  payload.mentions = validMentions;
-                } else {
-                  warningNote = "Warning (Mention Gagal: nomor Kabid belum ada di grup)";
-                }
-              } catch {
-                payload.mentions = job.mentions;
+
+          if (!targetJid.endsWith("@g.us")) {
+            const phone = targetJid.split("@")[0];
+            const [waCheck] = await sock.onWhatsApp(phone);
+            if (!waCheck || !waCheck.exists) {
+              throw new Error(`Nomor ${phone} tidak terdaftar di WhatsApp`);
+            }
+            targetJid = waCheck.jid;
+          } else if (Array.isArray(job.mentions) && job.mentions.length > 0) {
+            try {
+              const meta = await sock.groupMetadata(targetJid);
+              const hasMember = job.mentions.some((m) =>
+                meta.participants.some((p) => p.id === m || p.phoneNumber === m)
+              );
+              payload.mentions = job.mentions;
+              if (!hasMember) {
+                warningNote = "Terkirim (catatan: peserta grup memakai LID)";
               }
-            } else {
+            } catch {
               payload.mentions = job.mentions;
             }
           }
-          await sock.sendMessage(job.targetGroupId, payload);
+
+          await sock.sendMessage(targetJid, payload);
           await postJson("/api/worker/whatsapp/ack", {
             outboxId: job.id,
             success: true,
