@@ -390,6 +390,7 @@ export default function ReminderBotClient() {
                 <option value="h_minus_1">H-1 (1 hari sebelum jadwal)</option>
                 <option value="h_minus_2">H-2 (2 hari sebelum jadwal)</option>
                 <option value="h_minus_3">H-3 (3 hari sebelum jadwal)</option>
+                <option value="h_minus_15">H-15 (15 hari sebelum jadwal)</option>
               </select>
             </div>
             <div>

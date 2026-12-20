@@ -22,7 +22,7 @@ const putSettingsSchema = z.object({
   botPhoneNumber: z.string().nullable().optional(),
   targetGroupId: z.string().nullable().optional(),
   targetGroupName: z.string().nullable().optional(),
-  frequency: z.enum(["daily", "weekly", "h_minus_1", "h_minus_2", "h_minus_3"]).optional(),
+  frequency: z.enum(["daily", "weekly", "h_minus_1", "h_minus_2", "h_minus_3", "h_minus_15"]).optional(),
   sendHourWib: z.number().int().min(0).max(23).optional(),
   messageTemplate: z.string().min(1).optional(),
   selectedProgramIds: z.array(z.number()).optional(),

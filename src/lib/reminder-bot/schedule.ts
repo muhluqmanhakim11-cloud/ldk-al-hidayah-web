@@ -114,6 +114,7 @@ export function shouldSendReminderToday(
     h_minus_1: 1,
     h_minus_2: 2,
     h_minus_3: 3,
+    h_minus_15: 15,
   };
   const offset = offsetMap[frequency];
   if (!offset || !schedule) return false;
@@ -130,7 +131,8 @@ export function shouldSendReminderToday(
   const specificMs = parseSpecificDateMs(lower);
   if (specificMs !== null) {
     const targetMs = midnightMs + offset * 86400000;
-    return specificMs === targetMs;
+    const h15Ms = midnightMs + 15 * 86400000;
+    return specificMs === targetMs || (ruleType === "event" && specificMs === h15Ms);
   }
 
   return false;
