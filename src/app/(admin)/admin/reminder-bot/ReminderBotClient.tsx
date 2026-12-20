@@ -136,7 +136,13 @@ export default function ReminderBotClient() {
   }, [settings?.workerStatus, fetchAll]);
 
   const getRoute = (divId: number): BidangRoutingItem => {
-    return settings?.bidangRouting?.[String(divId)] || DEFAULT_ROUTE;
+    const raw = settings?.bidangRouting?.[String(divId)];
+    if (!raw) return DEFAULT_ROUTE;
+    return {
+      ...DEFAULT_ROUTE,
+      ...raw,
+      selectedProgramIds: Array.isArray(raw.selectedProgramIds) ? raw.selectedProgramIds : [],
+    };
   };
 
   const updateRoute = (divId: number, patch: Partial<BidangRoutingItem>) => {

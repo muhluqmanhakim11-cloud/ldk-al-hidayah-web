@@ -39,10 +39,10 @@ export default function TemplateManager({
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const settingsLike = {
-    messageTemplate,
+    messageTemplate: messageTemplate || "",
     templateGroupUniversal,
     templateDmUniversal,
-    templatesMilestone,
+    templatesMilestone: templatesMilestone || {},
   };
 
   const groupResolved = resolveTemplate("group", activeKey, settingsLike);
