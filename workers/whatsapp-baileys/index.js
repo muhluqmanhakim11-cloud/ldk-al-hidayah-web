@@ -61,7 +61,11 @@ async function heartbeatAndProcessJobs() {
     if (currentStatus === "connected" && Array.isArray(data.jobs) && data.jobs.length > 0) {
       for (const job of data.jobs) {
         try {
-          await sock.sendMessage(job.targetGroupId, { text: job.message });
+          const payload = { text: job.message };
+          if (Array.isArray(job.mentions) && job.mentions.length > 0) {
+            payload.mentions = job.mentions;
+          }
+          await sock.sendMessage(job.targetGroupId, payload);
           await postJson("/api/worker/whatsapp/ack", {
             outboxId: job.id,
             success: true,
@@ -76,6 +80,9 @@ async function heartbeatAndProcessJobs() {
           });
           console.error(`[FAIL] Pesan outbox #${job.id} gagal:`, sendErr.message);
         }
+        // Jitter jeda acak 2-5 detik antar pengiriman
+        const jitterMs = 2000 + Math.floor(Math.random() * 3000);
+        await new Promise((r) => setTimeout(r, jitterMs));
       }
     }
   } catch (err) {

@@ -13,7 +13,18 @@ import {
   Clock,
   Save,
   ShieldAlert,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
+
+interface BidangRoutingItem {
+  active: boolean;
+  sendGroupMention: boolean;
+  sendDmKabid: boolean;
+  kabidPhoneRaw: string;
+  kabidJid: string;
+  selectedProgramIds: number[];
+}
 
 interface BotSettings {
   id: number;
@@ -27,14 +38,21 @@ interface BotSettings {
   sendHourWib: number;
   messageTemplate: string;
   selectedProgramIds: number[];
+  bidangRouting: Record<string, BidangRoutingItem>;
   workerStatus: string;
   workerQrCode: string | null;
   workerLastSeenAt: string | null;
   availableGroups: Array<{ id: string; subject: string }>;
 }
 
+interface DivisionItem {
+  id: number;
+  name: string;
+}
+
 interface ProgramItem {
   id: number;
+  divisionId: number;
   name: string;
   schedule: string | null;
   status: string;
@@ -45,6 +63,7 @@ interface LogItem {
   id: number;
   programId: number | null;
   targetGroupId: string;
+  targetLabel?: string | null;
   message: string;
   status: string;
   providerResponse: string | null;
@@ -52,15 +71,26 @@ interface LogItem {
   createdAt: string;
 }
 
+const DEFAULT_ROUTE: BidangRoutingItem = {
+  active: false,
+  sendGroupMention: true,
+  sendDmKabid: false,
+  kabidPhoneRaw: "",
+  kabidJid: "",
+  selectedProgramIds: [],
+};
+
 export default function ReminderBotClient() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [sendingNow, setSendingNow] = useState(false);
   const [settings, setSettings] = useState<BotSettings | null>(null);
+  const [divisions, setDivisions] = useState<DivisionItem[]>([]);
   const [programs, setPrograms] = useState<ProgramItem[]>([]);
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [testMessage, setTestMessage] = useState("");
+  const [openAccordions, setOpenAccordions] = useState<Record<number, boolean>>({});
 
   const fetchAll = useCallback(async () => {
     try {
@@ -70,7 +100,12 @@ export default function ReminderBotClient() {
       ]);
       if (settingsRes.ok) {
         const data = await settingsRes.json();
-        setSettings(data.settings);
+        const s = data.settings as BotSettings;
+        if (!s.targetGroupId) {
+          s.targetGroupId = "120363411247278012@g.us";
+        }
+        setSettings(s);
+        setDivisions(data.divisions || []);
         setPrograms(data.programs || []);
       }
       if (logsRes.ok) {
@@ -88,7 +123,6 @@ export default function ReminderBotClient() {
     fetchAll();
   }, [fetchAll]);
 
-  // Auto-refresh setiap 5 detik saat worker belum connected agar QR & daftar grup muncul otomatis
   useEffect(() => {
     if (!settings || settings.workerStatus === "connected") return;
     const timer = setInterval(() => {
@@ -97,8 +131,44 @@ export default function ReminderBotClient() {
     return () => clearInterval(timer);
   }, [settings?.workerStatus, fetchAll]);
 
+  const getRoute = (divId: number): BidangRoutingItem => {
+    return settings?.bidangRouting?.[String(divId)] || DEFAULT_ROUTE;
+  };
+
+  const updateRoute = (divId: number, patch: Partial<BidangRoutingItem>) => {
+    if (!settings) return;
+    const key = String(divId);
+    const current = getRoute(divId);
+    setSettings({
+      ...settings,
+      bidangRouting: {
+        ...settings.bidangRouting,
+        [key]: { ...current, ...patch },
+      },
+    });
+  };
+
+  const toggleProgramInBidang = (divId: number, progId: number) => {
+    const current = getRoute(divId);
+    const exists = current.selectedProgramIds.includes(progId);
+    const nextIds = exists
+      ? current.selectedProgramIds.filter((id) => id !== progId)
+      : [...current.selectedProgramIds, progId];
+    updateRoute(divId, { selectedProgramIds: nextIds });
+  };
+
   const handleSave = async () => {
     if (!settings) return;
+
+    for (const div of divisions) {
+      const route = getRoute(div.id);
+      if (route.active && (route.sendGroupMention || route.sendDmKabid) && !route.kabidPhoneRaw.trim()) {
+        toast.error(`Bidang "${div.name}" aktif dengan mention/japri, tetapi Nomor WA Kabid masih kosong.`);
+        setOpenAccordions((prev) => ({ ...prev, [div.id]: true }));
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       const res = await fetch("/api/admin/reminder-bot/settings", {
@@ -106,12 +176,12 @@ export default function ReminderBotClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
-      if (!res.ok) throw new Error("Gagal menyimpan");
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menyimpan");
       setSettings(data.settings);
       toast.success("Pengaturan LDK Reminder Bot disimpan");
-    } catch {
-      toast.error("Gagal menyimpan pengaturan");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal menyimpan pengaturan");
     } finally {
       setSaving(false);
     }
@@ -153,19 +223,8 @@ export default function ReminderBotClient() {
     }
   };
 
-  const toggleProgram = (id: number) => {
-    if (!settings) return;
-    const exists = settings.selectedProgramIds.includes(id);
-    const next = exists
-      ? settings.selectedProgramIds.filter((p) => p !== id)
-      : [...settings.selectedProgramIds, id];
-    setSettings({ ...settings, selectedProgramIds: next });
-  };
-
   if (loading || !settings) {
-    return (
-      <div className="p-6 text-sm text-gray-500">Memuat LDK Reminder Bot...</div>
-    );
+    return <div className="p-6 text-sm text-gray-500">Memuat LDK Reminder Bot...</div>;
   }
 
   return (
@@ -177,9 +236,16 @@ export default function ReminderBotClient() {
             <Bot className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl font-bold">LDK Reminder Bot</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold">LDK Reminder Bot</h1>
+              {settings.testMode && (
+                <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                  TEST MODE
+                </span>
+              )}
+            </div>
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              Pengingat otomatis program kerja ke grup WhatsApp kabinet (Baileys Worker)
+              Mention Kabid di Grup Kabinet & Japri Kabid per Bidang (Baileys Worker)
             </p>
           </div>
         </div>
@@ -202,7 +268,7 @@ export default function ReminderBotClient() {
         </div>
       </div>
 
-      {/* Status Worker & QR Pairing */}
+      {/* Status Worker & Konfigurasi */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 space-y-4">
           <h2 className="font-semibold flex items-center gap-2">
@@ -227,7 +293,7 @@ export default function ReminderBotClient() {
                 Mode Pengujian (Test Mode)
               </div>
               <p className="text-xs text-amber-700 dark:text-amber-400">
-                Jika aktif, scheduler otomatis ditahan. Hanya pesan percobaan manual yang dikirim.
+                Jika aktif, scheduler otomatis ditahan. Hanya tombol Kirim Sekarang / Tes yang dikirim.
               </p>
             </div>
             <input
@@ -274,22 +340,8 @@ export default function ReminderBotClient() {
           )}
         </div>
 
-        {/* Konfigurasi WhatsApp & Grup */}
         <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 space-y-4">
           <h2 className="font-semibold">Konfigurasi WhatsApp & Jadwal</h2>
-
-          <div>
-            <label className="block text-xs font-medium text-gray-500 mb-1">
-              Nomor WhatsApp Bot (opsional, catatan)
-            </label>
-            <input
-              type="text"
-              value={settings.botPhoneNumber || ""}
-              onChange={(e) => setSettings({ ...settings, botPhoneNumber: e.target.value })}
-              placeholder="6281234567890"
-              className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-transparent"
-            />
-          </div>
 
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">
@@ -320,7 +372,7 @@ export default function ReminderBotClient() {
               type="text"
               value={settings.targetGroupId || ""}
               onChange={(e) => setSettings({ ...settings, targetGroupId: e.target.value })}
-              placeholder="120363xxxxxxxx@g.us"
+              placeholder="120363411247278012@g.us"
               className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-transparent"
             />
           </div>
@@ -357,7 +409,7 @@ export default function ReminderBotClient() {
 
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">
-              Template Pesan (variabel: {"{{program_name}}"}, {"{{schedule}}"}, {"{{status}}"})
+              Template Pesan (variabel: {"{{program_name}}"}, {"{{schedule}}"}, {"{{status}}"}, {"{{bidang}}"}, {"{{tag_kabid}}"})
             </label>
             <textarea
               rows={4}
@@ -367,70 +419,191 @@ export default function ReminderBotClient() {
             />
           </div>
 
-          <div className="pt-2">
-            <button
-              onClick={handleSendNow}
-              disabled={sendingNow || !settings.targetGroupId}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
-            >
-              <Send className="w-4 h-4" />
-              {sendingNow ? "Mengirim..." : "Kirim Sekarang (Sesuai Template & Program Terpilih)"}
-            </button>
-          </div>
+          <button
+            onClick={handleSendNow}
+            disabled={sendingNow || !settings.targetGroupId}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+            {sendingNow ? "Mengirim..." : "Kirim Sekarang (Sesuai Template & Routing Bidang)"}
+          </button>
         </div>
       </div>
 
-      {/* Pilih Program Kerja & Pesan Percobaan */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 space-y-3">
-          <h2 className="font-semibold">Pilih Program Kerja (dari Database Utama)</h2>
-          <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
-            {programs.map((prog) => {
-              const checked = settings.selectedProgramIds.includes(prog.id);
-              return (
-                <label
-                  key={prog.id}
-                  className="flex items-start gap-3 p-2.5 rounded-lg border border-gray-100 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50 cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleProgram(prog.id)}
-                    className="mt-1 accent-emerald-600"
-                  />
-                  <div className="text-sm">
-                    <div className="font-medium">{prog.name}</div>
-                    <div className="text-xs text-gray-500">
-                      Jadwal: {prog.schedule || "-"} • Status: {prog.customStatus || prog.status}
-                    </div>
-                  </div>
-                </label>
-              );
-            })}
-            {programs.length === 0 && (
-              <p className="text-sm text-gray-500">Belum ada data program kerja.</p>
-            )}
-          </div>
+      {/* Accordion Routing per Bidang */}
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 space-y-4">
+        <div>
+          <h2 className="font-semibold">Routing Pengingat per Bidang</h2>
+          <p className="text-xs text-gray-500">
+            Atur nomor WA Kabid, mode mention/japri, dan pilih Program Kerja per bidang.
+          </p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 space-y-3">
-          <h2 className="font-semibold">Kirim Pesan Percobaan</h2>
-          <textarea
-            rows={4}
-            value={testMessage}
-            onChange={(e) => setTestMessage(e.target.value)}
-            placeholder="Kosongkan untuk menggunakan pesan percobaan default..."
-            className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-transparent"
-          />
-          <button
-            onClick={handleSendTest}
-            disabled={testing || !settings.targetGroupId}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            <Send className="w-4 h-4" />
-            {testing ? "Mengirim..." : "Kirim Pesan Percobaan"}
-          </button>
+        <div className="space-y-3">
+          {divisions.map((div) => {
+            const route = getRoute(div.id);
+            const divPrograms = programs.filter((p) => p.divisionId === div.id);
+            const isOpen = !!openAccordions[div.id];
+            const hasWa = Boolean(route.kabidJid || route.kabidPhoneRaw.trim());
+
+            return (
+              <div
+                key={div.id}
+                className="rounded-xl border border-gray-200 dark:border-slate-800 overflow-hidden"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenAccordions((prev) => ({ ...prev, [div.id]: !prev[div.id] }))
+                  }
+                  className="w-full flex items-center justify-between p-4 bg-gray-50/70 dark:bg-slate-800/40 hover:bg-gray-100/70 dark:hover:bg-slate-800 text-left"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {isOpen ? (
+                      <ChevronDown className="w-4 h-4 text-gray-500" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-gray-500" />
+                    )}
+                    <span className="font-medium text-sm">{div.name}</span>
+                    <span className="text-xs text-gray-500">
+                      ({route.selectedProgramIds.length}/{divPrograms.length} proker)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2 py-0.5 text-xs rounded-full font-medium ${
+                        hasWa
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                          : "bg-gray-200 text-gray-600 dark:bg-slate-700 dark:text-gray-300"
+                      }`}
+                    >
+                      {hasWa ? "WA Siap" : "Belum ada nomor"}
+                    </span>
+                    {route.active && (
+                      <span className="px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-medium">
+                        Aktif
+                      </span>
+                    )}
+                  </div>
+                </button>
+
+                {isOpen && (
+                  <div className="p-4 space-y-4 border-t border-gray-200 dark:border-slate-800">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={route.active}
+                            onChange={(e) => updateRoute(div.id, { active: e.target.checked })}
+                            className="accent-emerald-600"
+                          />
+                          Aktifkan Bidang Ini
+                        </label>
+                        <label className="flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={route.sendGroupMention}
+                            onChange={(e) =>
+                              updateRoute(div.id, { sendGroupMention: e.target.checked })
+                            }
+                            className="accent-emerald-600"
+                          />
+                          Mention Kabid di Grup Kabinet
+                        </label>
+                        <label className="flex items-center gap-2 text-sm cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={route.sendDmKabid}
+                            onChange={(e) =>
+                              updateRoute(div.id, { sendDmKabid: e.target.checked })
+                            }
+                            className="accent-emerald-600"
+                          />
+                          Japri (DM) ke Nomor WA Kabid
+                        </label>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-gray-500 mb-1">
+                          Nomor WA Kabid (08xx / 628xx)
+                        </label>
+                        <input
+                          type="text"
+                          value={route.kabidPhoneRaw}
+                          onChange={(e) =>
+                            updateRoute(div.id, { kabidPhoneRaw: e.target.value })
+                          }
+                          placeholder="081234567890"
+                          className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-transparent"
+                        />
+                        {route.kabidJid && (
+                          <p className="text-[11px] text-emerald-600 mt-1 font-mono">
+                            JID: {route.kabidJid}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="text-xs font-medium text-gray-500">
+                        Program Kerja Bidang {div.name}:
+                      </div>
+                      {divPrograms.length === 0 ? (
+                        <p className="text-xs text-gray-400">Belum ada program kerja.</p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {divPrograms.map((prog) => {
+                            const checked = route.selectedProgramIds.includes(prog.id);
+                            return (
+                              <label
+                                key={prog.id}
+                                className="flex items-start gap-2.5 p-2.5 rounded-lg border border-gray-100 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50 cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleProgramInBidang(div.id, prog.id)}
+                                  className="mt-1 accent-emerald-600"
+                                />
+                                <div className="text-xs">
+                                  <div className="font-medium text-sm">{prog.name}</div>
+                                  <div className="text-gray-500">
+                                    Jadwal: {prog.schedule || "-"}
+                                  </div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
+      </div>
+
+      {/* Pesan Percobaan Manual */}
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 space-y-3">
+        <h2 className="font-semibold">Kirim Pesan Percobaan Manual</h2>
+        <textarea
+          rows={3}
+          value={testMessage}
+          onChange={(e) => setTestMessage(e.target.value)}
+          placeholder="Kosongkan untuk menggunakan pesan percobaan default..."
+          className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-transparent"
+        />
+        <button
+          onClick={handleSendTest}
+          disabled={testing || !settings.targetGroupId}
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+        >
+          <Send className="w-4 h-4" />
+          {testing ? "Mengirim..." : "Kirim Pesan Percobaan"}
+        </button>
       </div>
 
       {/* Log Pengiriman */}
@@ -469,7 +642,9 @@ export default function ReminderBotClient() {
                     )}
                   </td>
                   <td className="py-2 pr-4 text-xs">{log.triggeredBy}</td>
-                  <td className="py-2 pr-4 text-xs font-mono">{log.targetGroupId}</td>
+                  <td className="py-2 pr-4 text-xs font-medium">
+                    {log.targetLabel || log.targetGroupId}
+                  </td>
                   <td className="py-2 text-xs text-gray-600 dark:text-gray-300">
                     {log.providerResponse || "-"}
                   </td>

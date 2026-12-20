@@ -718,6 +718,14 @@ export const reminderBotSettings = pgTable('reminder_bot_settings', {
     'Assalamu\'alaikum Wr. Wb.\n\n📢 *PENGINGAT PROGRAM KERJA LDK AL-HIDAYAH*\n\n📌 *Program:* {{program_name}}\n🗓️ *Jadwal:* {{schedule}}\n📊 *Status:* {{status}}\n🎯 *Tujuan:* {{objective}}\n📝 *Deskripsi:* {{description}}\n\nMohon kesiapan dan koordinasi seluruh pengurus terkait. Jazakumullahu khairan katsiran.\nWassalamu\'alaikum Wr. Wb.'
   ).notNull(),
   selectedProgramIds: jsonb('selected_program_ids').$type<number[]>().default([]).notNull(),
+  bidangRouting: jsonb('bidang_routing').$type<Record<string, {
+    active: boolean;
+    sendGroupMention: boolean;
+    sendDmKabid: boolean;
+    kabidPhoneRaw: string;
+    kabidJid: string;
+    selectedProgramIds: number[];
+  }>>().default({}).notNull(),
   workerStatus: varchar('worker_status', { length: 30 }).default('disconnected').notNull(),
   workerQrCode: text('worker_qr_code'),
   workerLastSeenAt: timestamp('worker_last_seen_at'),
@@ -729,6 +737,8 @@ export const reminderBotOutbox = pgTable('reminder_bot_outbox', {
   id: serial('id').primaryKey(),
   programId: integer('program_id').references(() => programs.id, { onDelete: 'set null' }),
   targetGroupId: varchar('target_group_id', { length: 100 }).notNull(),
+  targetLabel: varchar('target_label', { length: 255 }),
+  mentions: jsonb('mentions').$type<string[]>().default([]).notNull(),
   message: text('message').notNull(),
   dedupKey: varchar('dedup_key', { length: 150 }).unique(),
   triggeredBy: varchar('triggered_by', { length: 30 }).default('cron').notNull(),
@@ -743,6 +753,8 @@ export const reminderBotLogs = pgTable('reminder_bot_logs', {
   id: serial('id').primaryKey(),
   programId: integer('program_id').references(() => programs.id, { onDelete: 'set null' }),
   targetGroupId: varchar('target_group_id', { length: 100 }).notNull(),
+  targetLabel: varchar('target_label', { length: 255 }),
+  mentions: jsonb('mentions').$type<string[]>().default([]).notNull(),
   message: text('message').notNull(),
   status: varchar('status', { length: 20 }).notNull(),
   providerResponse: text('provider_response'),

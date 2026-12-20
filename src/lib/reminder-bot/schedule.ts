@@ -25,24 +25,55 @@ const MONTH_MAP: Record<string, number> = {
   desember: 11,
 };
 
-function getWibDateParts(date: Date) {
+export type ProgramRuleType = "daily" | "saturday" | "sunday" | "monthly_1st" | "event";
+
+export function getWibTimeParts(date: Date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
   }).formatToParts(date);
 
-  const get = (type: string) => parts.find((p) => p.type === type)?.value || "";
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || "0";
   const year = Number(get("year"));
   const month = Number(get("month")) - 1;
   const day = Number(get("day"));
+  const hour = Number(get("hour")) % 24;
+  const minute = Number(get("minute"));
   const wibMidnight = new Date(Date.UTC(year, month, day));
+
   return {
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    dateStr: `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
     dayOfWeek: wibMidnight.getUTCDay(),
     midnightMs: wibMidnight.getTime(),
   };
+}
+
+/**
+ * Quiet hours: 22:00 - 05:30 WIB
+ */
+export function isQuietHoursWib(date: Date = new Date()): boolean {
+  const { hour, minute } = getWibTimeParts(date);
+  const totalMinutes = hour * 60 + minute;
+  return totalMinutes >= 22 * 60 || totalMinutes < 5 * 60 + 30;
+}
+
+export function getProgramRuleType(programName: string): ProgramRuleType {
+  const upper = programName.toUpperCase();
+  if (upper.includes("GERDHUMA")) return "daily";
+  if (upper.includes("GELAMAS") || upper.includes("KASARE")) return "saturday";
+  if (upper.includes("SYIDIG")) return "sunday";
+  if (upper.includes("PINMAS")) return "monthly_1st";
+  return "event";
 }
 
 function parseSpecificDateMs(text: string): number | null {
@@ -64,15 +95,20 @@ function parseSpecificDateMs(text: string): number | null {
 export function shouldSendReminderToday(
   schedule: string | null | undefined,
   frequency: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  programName: string = ""
 ): boolean {
+  const { day, dayOfWeek, midnightMs } = getWibTimeParts(now);
+  const ruleType = getProgramRuleType(programName);
+
+  // Aturan khusus berdasarkan nama program kerja LDK
+  if (ruleType === "daily") return true;
+  if (ruleType === "saturday") return dayOfWeek === 6;
+  if (ruleType === "sunday") return dayOfWeek === 0;
+  if (ruleType === "monthly_1st") return day === 1;
+
   if (frequency === "daily") return true;
-
-  const { dayOfWeek, midnightMs } = getWibDateParts(now);
-
-  if (frequency === "weekly") {
-    return dayOfWeek === 1; // Senin
-  }
+  if (frequency === "weekly") return dayOfWeek === 1;
 
   const offsetMap: Record<string, number> = {
     h_minus_1: 1,
@@ -84,7 +120,6 @@ export function shouldSendReminderToday(
 
   const lower = schedule.toLowerCase();
 
-  // 1. Cek nama hari (misal "Setiap Sabtu" -> H-1 kirim Jumat, H-2 kirim Kamis)
   for (const [name, dayNum] of Object.entries(DAY_MAP)) {
     if (lower.includes(name)) {
       const targetDay = (dayOfWeek + offset) % 7;
@@ -92,7 +127,6 @@ export function shouldSendReminderToday(
     }
   }
 
-  // 2. Cek tanggal spesifik (misal "25 Desember 2026" atau "2026-12-25")
   const specificMs = parseSpecificDateMs(lower);
   if (specificMs !== null) {
     const targetMs = midnightMs + offset * 86400000;

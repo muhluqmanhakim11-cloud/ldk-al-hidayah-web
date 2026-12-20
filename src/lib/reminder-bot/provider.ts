@@ -4,6 +4,8 @@ import { reminderBotOutbox, reminderBotLogs } from "@/db/schema";
 export interface SendGroupMessagePayload {
   programId?: number | null;
   targetGroupId: string;
+  targetLabel?: string;
+  mentions?: string[];
   message: string;
   dedupKey?: string;
   triggeredBy: "cron" | "manual_test";
@@ -20,11 +22,6 @@ export interface WhatsAppProviderAdapter {
   enqueueGroupMessage(payload: SendGroupMessagePayload): Promise<SendGroupMessageResult>;
 }
 
-/**
- * BaileysWorkerAdapter
- * Menjadwalkan pesan ke tabel `reminder_bot_outbox` di Neon PostgreSQL
- * untuk diambil dan dikirim oleh Node.js Baileys Worker yang persisten.
- */
 export class BaileysWorkerAdapter implements WhatsAppProviderAdapter {
   readonly name = "baileys_worker";
 
@@ -37,9 +34,10 @@ export class BaileysWorkerAdapter implements WhatsAppProviderAdapter {
         await db.insert(reminderBotLogs).values({
           programId: payload.programId ?? null,
           targetGroupId: payload.targetGroupId,
+          targetLabel: payload.targetLabel ?? payload.targetGroupId,
           message: payload.message,
           status: "skipped",
-          providerResponse: `Duplikasi dicegah (dedupKey: ${payload.dedupKey})`,
+          providerResponse: `Duplikasi dicegah (dispatch_key: ${payload.dedupKey})`,
           triggeredBy: payload.triggeredBy,
           dedupKey: payload.dedupKey,
         });
@@ -52,6 +50,8 @@ export class BaileysWorkerAdapter implements WhatsAppProviderAdapter {
       .values({
         programId: payload.programId ?? null,
         targetGroupId: payload.targetGroupId,
+        targetLabel: payload.targetLabel ?? payload.targetGroupId,
+        mentions: payload.mentions ?? [],
         message: payload.message,
         dedupKey: payload.dedupKey ?? null,
         triggeredBy: payload.triggeredBy,
@@ -80,6 +80,8 @@ export function renderReminderTemplate(
     status: string;
     description?: string | null;
     objective?: string | null;
+    bidangName?: string | null;
+    tagKabid?: string | null;
   }
 ): string {
   return template
@@ -87,5 +89,7 @@ export function renderReminderTemplate(
     .replace(/\{\{schedule\}\}/g, program.schedule || "Belum dijadwalkan")
     .replace(/\{\{status\}\}/g, program.customStatus || program.status)
     .replace(/\{\{description\}\}/g, program.description || "-")
-    .replace(/\{\{objective\}\}/g, program.objective || "-");
+    .replace(/\{\{objective\}\}/g, program.objective || "-")
+    .replace(/\{\{bidang\}\}/g, program.bidangName || "-")
+    .replace(/\{\{tag_kabid\}\}/g, program.tagKabid || "");
 }

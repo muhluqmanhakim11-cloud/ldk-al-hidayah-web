@@ -43,6 +43,7 @@ export async function POST(req: Request) {
   await db.insert(reminderBotLogs).values({
     programId: job.programId,
     targetGroupId: job.targetGroupId,
+    targetLabel: job.targetLabel ?? job.targetGroupId,
     message: job.message,
     status: success ? "success" : "failed",
     providerResponse: providerResponse
