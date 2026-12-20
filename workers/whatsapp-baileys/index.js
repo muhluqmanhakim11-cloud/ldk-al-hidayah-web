@@ -100,6 +100,7 @@ async function startWorker() {
       currentStatus = "qr_ready";
       currentQrDataUrl = await QRCode.toDataURL(qr);
       console.log("QR Code siap dipindai dari Dashboard SUPER_ADMIN atau terminal.");
+      await heartbeatAndProcessJobs();
     }
 
     if (connection === "open") {
@@ -107,6 +108,7 @@ async function startWorker() {
       currentQrDataUrl = null;
       console.log("WhatsApp Worker terhubung!");
       await refreshGroups();
+      await heartbeatAndProcessJobs();
     }
 
     if (connection === "close") {

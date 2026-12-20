@@ -87,6 +87,15 @@ export default function ReminderBotClient() {
     fetchAll();
   }, [fetchAll]);
 
+  // Auto-refresh setiap 5 detik saat worker belum connected agar QR & daftar grup muncul otomatis
+  useEffect(() => {
+    if (!settings || settings.workerStatus === "connected") return;
+    const timer = setInterval(() => {
+      fetchAll();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [settings?.workerStatus, fetchAll]);
+
   const handleSave = async () => {
     if (!settings) return;
     setSaving(true);
