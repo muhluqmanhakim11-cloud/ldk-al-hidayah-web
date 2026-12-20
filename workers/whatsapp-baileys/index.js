@@ -72,6 +72,7 @@ async function heartbeatAndProcessJobs() {
               throw new Error(`Nomor ${phone} tidak terdaftar di WhatsApp`);
             }
             targetJid = waCheck.jid;
+            await sock.presenceSubscribe(targetJid).catch(() => {});
           } else if (Array.isArray(job.mentions) && job.mentions.length > 0) {
             try {
               const meta = await sock.groupMetadata(targetJid);
