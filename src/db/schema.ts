@@ -715,7 +715,7 @@ export const reminderBotSettings = pgTable('reminder_bot_settings', {
   frequency: varchar('frequency', { length: 30 }).default('daily').notNull(),
   sendHourWib: integer('send_hour_wib').default(8).notNull(),
   messageTemplate: text('message_template').default(
-    'Assalamu\'alaikum Wr. Wb.\n\nPengingat Program Kerja LDK Al-Hidayah:\n📌 *{{program_name}}*\n🗓️ Jadwal: {{schedule}}\n📊 Status: {{status}}\n\nMohon kesiapan seluruh pengurus. Jazakumullahu khairan.'
+    'Assalamu\'alaikum Wr. Wb.\n\n📢 *PENGINGAT PROGRAM KERJA LDK AL-HIDAYAH*\n\n📌 *Program:* {{program_name}}\n🗓️ *Jadwal:* {{schedule}}\n📊 *Status:* {{status}}\n🎯 *Tujuan:* {{objective}}\n📝 *Deskripsi:* {{description}}\n\nMohon kesiapan dan koordinasi seluruh pengurus terkait. Jazakumullahu khairan katsiran.\nWassalamu\'alaikum Wr. Wb.'
   ).notNull(),
   selectedProgramIds: jsonb('selected_program_ids').$type<number[]>().default([]).notNull(),
   workerStatus: varchar('worker_status', { length: 30 }).default('disconnected').notNull(),

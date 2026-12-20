@@ -78,10 +78,14 @@ export function renderReminderTemplate(
     schedule?: string | null;
     customStatus?: string | null;
     status: string;
+    description?: string | null;
+    objective?: string | null;
   }
 ): string {
   return template
     .replace(/\{\{program_name\}\}/g, program.name)
     .replace(/\{\{schedule\}\}/g, program.schedule || "Belum dijadwalkan")
-    .replace(/\{\{status\}\}/g, program.customStatus || program.status);
+    .replace(/\{\{status\}\}/g, program.customStatus || program.status)
+    .replace(/\{\{description\}\}/g, program.description || "-")
+    .replace(/\{\{objective\}\}/g, program.objective || "-");
 }
