@@ -56,6 +56,7 @@ export default function ReminderBotClient() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
+  const [sendingNow, setSendingNow] = useState(false);
   const [settings, setSettings] = useState<BotSettings | null>(null);
   const [programs, setPrograms] = useState<ProgramItem[]>([]);
   const [logs, setLogs] = useState<LogItem[]>([]);
@@ -132,6 +133,23 @@ export default function ReminderBotClient() {
       toast.error(err instanceof Error ? err.message : "Gagal mengirim pesan percobaan");
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleSendNow = async () => {
+    setSendingNow(true);
+    try {
+      const res = await fetch("/api/admin/reminder-bot/send-now", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal mengirim pengingat");
+      toast.success(data.message || "Pengingat masuk ke antrean worker");
+      fetchAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengirim pengingat");
+    } finally {
+      setSendingNow(false);
     }
   };
 
@@ -346,6 +364,17 @@ export default function ReminderBotClient() {
               onChange={(e) => setSettings({ ...settings, messageTemplate: e.target.value })}
               className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-transparent font-mono"
             />
+          </div>
+
+          <div className="pt-2">
+            <button
+              onClick={handleSendNow}
+              disabled={sendingNow || !settings.targetGroupId}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+            >
+              <Send className="w-4 h-4" />
+              {sendingNow ? "Mengirim..." : "Kirim Sekarang (Sesuai Template & Program Terpilih)"}
+            </button>
           </div>
         </div>
       </div>
