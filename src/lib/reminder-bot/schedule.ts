@@ -137,3 +137,32 @@ export function shouldSendReminderToday(
 
   return false;
 }
+
+export function getMatchedMilestone(
+  schedule: string | null | undefined,
+  frequency: string,
+  now: Date = new Date(),
+  programName: string = ""
+): "universal" | "h_90" | "h_30" | "h_15" | "h_5" | "h_1" | null {
+  if (!shouldSendReminderToday(schedule, frequency, now, programName)) {
+    return null;
+  }
+
+  const ruleType = getProgramRuleType(programName);
+  if (ruleType !== "event" || !schedule) {
+    return "universal";
+  }
+
+  const specificMs = parseSpecificDateMs(schedule.toLowerCase());
+  if (specificMs !== null) {
+    const { midnightMs } = getWibTimeParts(now);
+    const diffDays = Math.round((specificMs - midnightMs) / 86400000);
+    if (diffDays === 90) return "h_90";
+    if (diffDays === 30) return "h_30";
+    if (diffDays === 15) return "h_15";
+    if (diffDays === 5) return "h_5";
+    if (diffDays === 1) return "h_1";
+  }
+
+  return "universal";
+}

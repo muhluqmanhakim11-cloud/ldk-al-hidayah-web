@@ -82,8 +82,14 @@ export function renderReminderTemplate(
     objective?: string | null;
     bidangName?: string | null;
     tagKabid?: string | null;
+    channel?: "group" | "dm";
   }
 ): string {
+  const fallbackTag =
+    program.channel === "dm"
+      ? `Kabid *${program.bidangName || "Bidang"}*`
+      : program.tagKabid || "";
+
   return template
     .replace(/\{\{program_name\}\}/g, program.name)
     .replace(/\{\{schedule\}\}/g, program.schedule || "Belum dijadwalkan")
@@ -91,5 +97,5 @@ export function renderReminderTemplate(
     .replace(/\{\{description\}\}/g, program.description || "-")
     .replace(/\{\{objective\}\}/g, program.objective || "-")
     .replace(/\{\{bidang\}\}/g, program.bidangName || "-")
-    .replace(/\{\{tag_kabid\}\}/g, program.tagKabid || "");
+    .replace(/\{\{tag_kabid\}\}/g, program.channel === "dm" ? fallbackTag : program.tagKabid || "");
 }

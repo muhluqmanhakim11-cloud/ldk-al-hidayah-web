@@ -62,14 +62,30 @@ async function heartbeatAndProcessJobs() {
       for (const job of data.jobs) {
         try {
           const payload = { text: job.message };
+          let warningNote = "";
           if (Array.isArray(job.mentions) && job.mentions.length > 0) {
-            payload.mentions = job.mentions;
+            if (job.targetGroupId.endsWith("@g.us")) {
+              try {
+                const meta = await sock.groupMetadata(job.targetGroupId);
+                const memberIds = new Set(meta.participants.map((p) => p.id));
+                const validMentions = job.mentions.filter((m) => memberIds.has(m));
+                if (validMentions.length > 0) {
+                  payload.mentions = validMentions;
+                } else {
+                  warningNote = "Warning (Mention Gagal: nomor Kabid belum ada di grup)";
+                }
+              } catch {
+                payload.mentions = job.mentions;
+              }
+            } else {
+              payload.mentions = job.mentions;
+            }
           }
           await sock.sendMessage(job.targetGroupId, payload);
           await postJson("/api/worker/whatsapp/ack", {
             outboxId: job.id,
             success: true,
-            providerResponse: "Terkirim oleh Baileys Worker",
+            providerResponse: warningNote || "Terkirim oleh Baileys Worker",
           });
           console.log(`[OK] Pesan outbox #${job.id} terkirim ke ${job.targetGroupId}`);
         } catch (sendErr) {

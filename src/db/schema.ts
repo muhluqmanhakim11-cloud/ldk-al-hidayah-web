@@ -717,6 +717,9 @@ export const reminderBotSettings = pgTable('reminder_bot_settings', {
   messageTemplate: text('message_template').default(
     'Assalamu\'alaikum Wr. Wb.\n\n📢 *PENGINGAT PROGRAM KERJA LDK AL-HIDAYAH*\n\n📌 *Program:* {{program_name}}\n🗓️ *Jadwal:* {{schedule}}\n📊 *Status:* {{status}}\n🎯 *Tujuan:* {{objective}}\n📝 *Deskripsi:* {{description}}\n\nMohon kesiapan dan koordinasi seluruh pengurus terkait. Jazakumullahu khairan katsiran.\nWassalamu\'alaikum Wr. Wb.'
   ).notNull(),
+  templateGroupUniversal: text('template_group_universal'),
+  templateDmUniversal: text('template_dm_universal'),
+  templatesMilestone: jsonb('templates_milestone').$type<Record<string, { group?: string; dm?: string }>>().default({}).notNull(),
   selectedProgramIds: jsonb('selected_program_ids').$type<number[]>().default([]).notNull(),
   bidangRouting: jsonb('bidang_routing').$type<Record<string, {
     active: boolean;

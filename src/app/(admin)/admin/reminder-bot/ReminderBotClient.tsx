@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
+import TemplateManager from "./TemplateManager";
 
 interface BidangRoutingItem {
   active: boolean;
@@ -37,6 +38,9 @@ interface BotSettings {
   frequency: string;
   sendHourWib: number;
   messageTemplate: string;
+  templateGroupUniversal?: string | null;
+  templateDmUniversal?: string | null;
+  templatesMilestone?: Record<string, { group?: string; dm?: string }>;
   selectedProgramIds: number[];
   bidangRouting: Record<string, BidangRoutingItem>;
   workerStatus: string;
@@ -430,6 +434,16 @@ export default function ReminderBotClient() {
           </button>
         </div>
       </div>
+
+      {/* Template Universal & Milestone */}
+      <TemplateManager
+        messageTemplate={settings.messageTemplate}
+        templateGroupUniversal={settings.templateGroupUniversal}
+        templateDmUniversal={settings.templateDmUniversal}
+        templatesMilestone={settings.templatesMilestone}
+        onChange={(patch) => setSettings({ ...settings, ...patch })}
+        onSaveSettings={handleSave}
+      />
 
       {/* Accordion Routing per Bidang */}
       <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 space-y-4">

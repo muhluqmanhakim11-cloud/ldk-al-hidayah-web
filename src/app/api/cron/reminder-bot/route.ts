@@ -3,11 +3,11 @@ import { db } from "@/db";
 import { programs, divisions } from "@/db/schema";
 import { inArray } from "drizzle-orm";
 import { getWhatsAppProvider, renderReminderTemplate } from "@/lib/reminder-bot/provider";
+import { resolveTemplate } from "@/lib/reminder-bot/templates";
 import {
-  shouldSendReminderToday,
+  getMatchedMilestone,
   isQuietHoursWib,
   getWibTimeParts,
-  getProgramRuleType,
 } from "@/lib/reminder-bot/schedule";
 
 function verifyCronAuth(req: Request): boolean {
@@ -92,42 +92,50 @@ async function handleCron(req: Request) {
       const prog = progMap.get(progId);
       if (!prog) continue;
 
-      if (!shouldSendReminderToday(prog.schedule, settings.frequency, now, prog.name)) {
+      const milestone = getMatchedMilestone(prog.schedule, settings.frequency, now, prog.name);
+      if (!milestone) {
         results.push({ programId: prog.id, queued: false, skippedReason: "schedule_not_matched" });
         continue;
       }
 
-      const ruleType = getProgramRuleType(prog.name);
-      const message = renderReminderTemplate(settings.messageTemplate, {
-        ...prog,
-        bidangName,
-        tagKabid,
-      });
-
       if (route.sendGroupMention) {
+        const tpl = resolveTemplate("group", milestone, settings);
+        const groupMsg = renderReminderTemplate(tpl.text, {
+          ...prog,
+          bidangName,
+          tagKabid,
+          channel: "group",
+        });
         const res = await adapter.enqueueGroupMessage({
           programId: prog.id,
           targetGroupId: settings.targetGroupId,
-          targetLabel: tagKabid ? `Grup Kabinet + @Kabid ${bidangName}` : `Grup Kabinet (${bidangName})`,
+          targetLabel: tagKabid ? `Grup Kabinet (@${bidangName}) [${milestone}]` : `Grup Kabinet (${bidangName}) [${milestone}]`,
           mentions: route.kabidJid ? [route.kabidJid] : [],
-          message,
-          dedupKey: `${prog.id}:${ruleType}:group:${todayWib}`,
+          message: groupMsg,
+          dedupKey: `${prog.id}:group:${milestone}:${todayWib}`,
           triggeredBy: "cron",
         });
-        results.push({ programId: prog.id, channel: "group", ...res });
+        results.push({ programId: prog.id, channel: "group", milestone, ...res });
       }
 
       if (route.sendDmKabid && route.kabidJid) {
+        const tpl = resolveTemplate("dm", milestone, settings);
+        const dmMsg = renderReminderTemplate(tpl.text, {
+          ...prog,
+          bidangName,
+          tagKabid,
+          channel: "dm",
+        });
         const res = await adapter.enqueueGroupMessage({
           programId: prog.id,
           targetGroupId: route.kabidJid,
-          targetLabel: `DM Kabid ${bidangName}`,
+          targetLabel: `DM Kabid ${bidangName} [${milestone}]`,
           mentions: [],
-          message,
-          dedupKey: `${prog.id}:${ruleType}:dm:${todayWib}`,
+          message: dmMsg,
+          dedupKey: `${prog.id}:dm:${milestone}:${todayWib}`,
           triggeredBy: "cron",
         });
-        results.push({ programId: prog.id, channel: "dm", ...res });
+        results.push({ programId: prog.id, channel: "dm", milestone, ...res });
       }
     }
   }

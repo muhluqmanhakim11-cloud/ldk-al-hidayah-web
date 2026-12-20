@@ -25,6 +25,11 @@ const putSettingsSchema = z.object({
   frequency: z.enum(["daily", "weekly", "h_minus_1", "h_minus_2", "h_minus_3", "h_minus_15"]).optional(),
   sendHourWib: z.number().int().min(0).max(23).optional(),
   messageTemplate: z.string().min(1).optional(),
+  templateGroupUniversal: z.string().nullable().optional(),
+  templateDmUniversal: z.string().nullable().optional(),
+  templatesMilestone: z
+    .record(z.string(), z.object({ group: z.string().optional(), dm: z.string().optional() }))
+    .optional(),
   selectedProgramIds: z.array(z.number()).optional(),
   bidangRouting: z.record(z.string(), bidangRoutingItemSchema).optional(),
 });
@@ -135,6 +140,15 @@ export async function PUT(req: Request) {
       frequency: body.frequency ?? existing.frequency,
       sendHourWib: body.sendHourWib ?? existing.sendHourWib,
       messageTemplate: body.messageTemplate ?? existing.messageTemplate,
+      templateGroupUniversal:
+        body.templateGroupUniversal !== undefined
+          ? body.templateGroupUniversal
+          : existing.templateGroupUniversal,
+      templateDmUniversal:
+        body.templateDmUniversal !== undefined
+          ? body.templateDmUniversal
+          : existing.templateDmUniversal,
+      templatesMilestone: body.templatesMilestone ?? existing.templatesMilestone,
       selectedProgramIds: body.selectedProgramIds ?? existing.selectedProgramIds,
       bidangRouting: normalizedRouting ?? existing.bidangRouting,
       updatedAt: new Date(),

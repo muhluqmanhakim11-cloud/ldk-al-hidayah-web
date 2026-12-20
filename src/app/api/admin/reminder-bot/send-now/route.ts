@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { programs, divisions } from "@/db/schema";
 import { inArray } from "drizzle-orm";
 import { getWhatsAppProvider, renderReminderTemplate } from "@/lib/reminder-bot/provider";
+import { resolveTemplate } from "@/lib/reminder-bot/templates";
 
 export async function POST() {
   const session = await auth();
@@ -55,31 +56,39 @@ export async function POST() {
       const prog = progMap.get(progId);
       if (!prog) continue;
 
-      const message = renderReminderTemplate(settings.messageTemplate, {
-        ...prog,
-        bidangName,
-        tagKabid,
-      });
-
       if (route.sendGroupMention) {
+        const tpl = resolveTemplate("group", "universal", settings);
+        const groupMsg = renderReminderTemplate(tpl.text, {
+          ...prog,
+          bidangName,
+          tagKabid,
+          channel: "group",
+        });
         const res = await adapter.enqueueGroupMessage({
           programId: prog.id,
           targetGroupId: settings.targetGroupId,
-          targetLabel: tagKabid ? `Grup Kabinet + @Kabid ${bidangName}` : `Grup Kabinet (${bidangName})`,
+          targetLabel: tagKabid ? `Grup Kabinet (@${bidangName})` : `Grup Kabinet (${bidangName})`,
           mentions: route.kabidJid ? [route.kabidJid] : [],
-          message,
+          message: groupMsg,
           triggeredBy: "manual_test",
         });
         if (res.queued) queuedCount++;
       }
 
       if (route.sendDmKabid && route.kabidJid) {
+        const tpl = resolveTemplate("dm", "universal", settings);
+        const dmMsg = renderReminderTemplate(tpl.text, {
+          ...prog,
+          bidangName,
+          tagKabid,
+          channel: "dm",
+        });
         const res = await adapter.enqueueGroupMessage({
           programId: prog.id,
           targetGroupId: route.kabidJid,
           targetLabel: `DM Kabid ${bidangName}`,
           mentions: [],
-          message,
+          message: dmMsg,
           triggeredBy: "manual_test",
         });
         if (res.queued) queuedCount++;
