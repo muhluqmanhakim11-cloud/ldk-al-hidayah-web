@@ -42,3 +42,8 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# WhatsApp Worker
+workers/whatsapp-baileys/node_modules/
+workers/whatsapp-baileys/auth_info/
+workers/whatsapp-baileys/.env
