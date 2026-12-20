@@ -73,6 +73,7 @@ async function heartbeatAndProcessJobs() {
             }
             targetJid = waCheck.jid;
             await sock.presenceSubscribe(targetJid).catch(() => {});
+            await sock.assertSessions([targetJid], true).catch(() => {});
           } else if (Array.isArray(job.mentions) && job.mentions.length > 0) {
             try {
               const meta = await sock.groupMetadata(targetJid);
