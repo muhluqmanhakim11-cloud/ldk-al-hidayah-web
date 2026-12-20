@@ -53,7 +53,7 @@ export async function GET() {
     db
       .select({ id: divisions.id, name: divisions.name })
       .from(divisions)
-      .orderBy(asc(divisions.orderIndex), asc(divisions.id)),
+      .orderBy(asc(divisions.id)),
     db
       .select({
         id: programs.id,
