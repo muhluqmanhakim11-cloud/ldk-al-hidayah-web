@@ -49,6 +49,7 @@
   },
   "overrides": {
     "exceljs": {
+      "archiver": "7.0.1",
       "unzipper": "0.12.5"
     }
   }
