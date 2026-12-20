@@ -6,6 +6,7 @@ const {
   fetchLatestBaileysVersion,
 } = require("@whiskeysockets/baileys");
 const QRCode = require("qrcode");
+const fs = require("fs");
 
 const BACKEND_URL = (process.env.BACKEND_URL || "http://localhost:3000").replace(/\/$/, "");
 const WORKER_SECRET = process.env.WORKER_SECRET || "";
@@ -119,7 +120,9 @@ async function startWorker() {
       if (shouldReconnect) {
         setTimeout(startWorker, 5000);
       } else {
-        console.log("Sesi logged out. Hapus folder ./auth_info untuk pairing ulang.");
+        console.log("Sesi logged out. Menghapus sesi lama & menyiapkan QR baru...");
+        fs.rmSync("./auth_info", { recursive: true, force: true });
+        setTimeout(startWorker, 3000);
       }
     }
   });
