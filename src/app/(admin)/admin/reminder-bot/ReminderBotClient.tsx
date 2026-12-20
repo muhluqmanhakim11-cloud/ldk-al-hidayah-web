@@ -210,11 +210,13 @@ export default function ReminderBotClient() {
     }
   };
 
-  const handleSendNow = async () => {
+  const handleSendNow = async (programId?: number) => {
     setSendingNow(true);
     try {
       const res = await fetch("/api/admin/reminder-bot/send-now", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(programId ? { programId } : {}),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Gagal mengirim pengingat");
@@ -351,7 +353,7 @@ export default function ReminderBotClient() {
             <label className="block text-xs font-medium text-gray-500 mb-1">
               Target Grup Kabinet
             </label>
-            {settings.availableGroups.length > 0 && (
+            {Array.isArray(settings.availableGroups) && settings.availableGroups.length > 0 && (
               <select
                 value={settings.targetGroupId || ""}
                 onChange={(e) => {
@@ -425,7 +427,7 @@ export default function ReminderBotClient() {
           </div>
 
           <button
-            onClick={handleSendNow}
+            onClick={() => handleSendNow()}
             disabled={sendingNow || !settings.targetGroupId}
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
           >
@@ -571,23 +573,37 @@ export default function ReminderBotClient() {
                           {divPrograms.map((prog) => {
                             const checked = route.selectedProgramIds.includes(prog.id);
                             return (
-                              <label
+                              <div
                                 key={prog.id}
-                                className="flex items-start gap-2.5 p-2.5 rounded-lg border border-gray-100 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50 cursor-pointer"
+                                className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-gray-100 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800/50"
                               >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => toggleProgramInBidang(div.id, prog.id)}
-                                  className="mt-1 accent-emerald-600"
-                                />
-                                <div className="text-xs">
-                                  <div className="font-medium text-sm">{prog.name}</div>
-                                  <div className="text-gray-500">
-                                    Jadwal: {prog.schedule || "-"}
+                                <label className="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleProgramInBidang(div.id, prog.id)}
+                                    className="mt-1 accent-emerald-600"
+                                  />
+                                  <div className="text-xs min-w-0">
+                                    <div className="font-medium text-sm truncate">{prog.name}</div>
+                                    <div className="text-gray-500 truncate">
+                                      Jadwal: {prog.schedule || "-"}
+                                    </div>
                                   </div>
-                                </div>
-                              </label>
+                                </label>
+                                {checked && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSendNow(prog.id)}
+                                    disabled={sendingNow || !settings.targetGroupId}
+                                    title="Kirim pengingat proker ini sekarang"
+                                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                                  >
+                                    <Send className="w-3 h-3" />
+                                    Kirim
+                                  </button>
+                                )}
+                              </div>
                             );
                           })}
                         </div>

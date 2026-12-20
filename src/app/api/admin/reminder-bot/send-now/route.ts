@@ -6,11 +6,14 @@ import { inArray } from "drizzle-orm";
 import { getWhatsAppProvider, renderReminderTemplate } from "@/lib/reminder-bot/provider";
 import { resolveTemplate } from "@/lib/reminder-bot/templates";
 
-export async function POST() {
+export async function POST(req: Request) {
   const session = await auth();
   if (!session || (session.user as { realRole?: string })?.realRole !== "super_admin") {
     return NextResponse.json({ error: "Forbidden: SUPER_ADMIN only" }, { status: 403 });
   }
+
+  const body = await req.json().catch(() => ({}));
+  const onlyProgramId = typeof body?.programId === "number" ? body.programId : null;
 
   const settings = await db.query.reminderBotSettings.findFirst();
   if (!settings || !settings.targetGroupId) {
@@ -53,6 +56,7 @@ export async function POST() {
     const tagKabid = kabidPhone ? `@${kabidPhone}` : "";
 
     for (const progId of route.selectedProgramIds) {
+      if (onlyProgramId !== null && progId !== onlyProgramId) continue;
       const prog = progMap.get(progId);
       if (!prog) continue;
 
