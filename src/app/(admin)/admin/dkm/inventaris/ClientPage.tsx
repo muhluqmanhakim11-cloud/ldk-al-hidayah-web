@@ -196,10 +196,6 @@ export default function ClientPage() {
       <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title={isEdit ? "Edit Data Inventaris" : "Tambah Data Baru"}>
         <form className="space-y-4 mt-4" onSubmit={handleSubmit}>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Kode Barang</label>
-            <input type="text" required value={formData.kodeBarang} onChange={e => setFormData({...formData, kodeBarang: e.target.value})} className="w-full border rounded-lg p-2" />
-          </div>
-          <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nama Barang</label>
             <input type="text" required value={formData.namaBarang} onChange={e => setFormData({...formData, namaBarang: e.target.value})} className="w-full border rounded-lg p-2" />
           </div>
@@ -220,10 +216,6 @@ export default function ClientPage() {
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Lokasi Penyimpanan</label>
             <input type="text" required value={formData.lokasi} onChange={e => setFormData({...formData, lokasi: e.target.value})} className="w-full border rounded-lg p-2" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tanggal Audit</label>
-            <input type="date" required value={formData.tglAudit} onChange={e => setFormData({...formData, tglAudit: e.target.value})} className="w-full border rounded-lg p-2" />
           </div>
           
           <div className="flex justify-end gap-3 pt-4">
