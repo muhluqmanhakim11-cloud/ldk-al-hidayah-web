@@ -130,9 +130,12 @@ export function shouldSendReminderToday(
 
   const specificMs = parseSpecificDateMs(lower);
   if (specificMs !== null) {
-    const targetMs = midnightMs + offset * 86400000;
-    const h15Ms = midnightMs + 15 * 86400000;
-    return specificMs === targetMs || (ruleType === "event" && specificMs === h15Ms);
+    const diffDays = Math.round((specificMs - midnightMs) / 86400000);
+    if (diffDays === offset) return true;
+    if (ruleType === "event" && [90, 30, 15, 5, 1].includes(diffDays)) {
+      return true;
+    }
+    return false;
   }
 
   return false;
