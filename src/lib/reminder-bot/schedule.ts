@@ -82,7 +82,7 @@ function parseSpecificDateMs(text: string): number | null {
     return Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
   }
 
-  const dmy = text.match(/\b(\d{1,2})\s+([a-z]+)\s+(\d{4})\b/i);
+  const dmy = text.match(/\b(\d{1,2})(?:\s*[-–—]\s*\d{1,2})?\s+([a-z]+)\s+(\d{4})\b/i);
   if (dmy) {
     const m = MONTH_MAP[dmy[2].toLowerCase()];
     if (m !== undefined) {
