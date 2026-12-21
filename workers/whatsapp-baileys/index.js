@@ -1,13 +1,12 @@
-require("dotenv").config();
-const {
-  default: makeWASocket,
+import "dotenv/config";
+import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
   fetchLatestBaileysVersion,
-} = require("@whiskeysockets/baileys");
-const QRCode = require("qrcode");
-const fs = require("fs");
-const http = require("http");
+} from "@whiskeysockets/baileys";
+import QRCode from "qrcode";
+import fs from "fs";
+import http from "http";
 
 const BACKEND_URL = (process.env.BACKEND_URL || "http://localhost:3000").replace(/\/$/, "");
 const WORKER_SECRET = process.env.WORKER_SECRET || "";
@@ -22,6 +21,7 @@ let sock = null;
 let currentStatus = "disconnected";
 let currentQrDataUrl = null;
 let cachedGroups = [];
+const groupMetadataCache = new Map();
 
 async function postJson(path, body) {
   const res = await fetch(`${BACKEND_URL}${path}`, {
@@ -42,10 +42,15 @@ async function refreshGroups() {
   if (!sock || currentStatus !== "connected") return;
   try {
     const groupsObj = await sock.groupFetchAllParticipating();
-    cachedGroups = Object.values(groupsObj).map((g) => ({
-      id: g.id,
-      subject: g.subject || g.id,
-    }));
+    const list = [];
+    for (const g of Object.values(groupsObj)) {
+      groupMetadataCache.set(g.id, g);
+      list.push({
+        id: g.id,
+        subject: g.subject || g.id,
+      });
+    }
+    cachedGroups = list;
   } catch (err) {
     console.error("Gagal mengambil daftar grup:", err.message);
   }
@@ -66,8 +71,18 @@ async function heartbeatAndProcessJobs() {
           const targetJid = job.targetGroupId;
           let warningNote = "";
 
-          if (targetJid.endsWith("@g.us") && Array.isArray(job.mentions) && job.mentions.length > 0) {
-            payload.mentions = job.mentions;
+          if (targetJid.endsWith("@g.us")) {
+            if (!groupMetadataCache.has(targetJid)) {
+              try {
+                const meta = await sock.groupMetadata(targetJid);
+                if (meta) groupMetadataCache.set(targetJid, meta);
+              } catch (metaErr) {
+                console.warn(`Gagal ambil metadata grup ${targetJid}:`, metaErr.message);
+              }
+            }
+            if (Array.isArray(job.mentions) && job.mentions.length > 0) {
+              payload.mentions = job.mentions;
+            }
           }
 
           await sock.sendMessage(targetJid, payload);
@@ -76,14 +91,17 @@ async function heartbeatAndProcessJobs() {
             success: true,
             providerResponse: warningNote || "Terkirim oleh Baileys Worker",
           });
-          console.log(`[OK] Pesan outbox #${job.id} terkirim ke ${job.targetGroupId}`);
+          console.log(`[OK] Pesan outbox #${job.id} terkirim ke ${targetJid}`);
         } catch (sendErr) {
+          const errDetail = sendErr?.data
+            ? `${sendErr.message} (${JSON.stringify(sendErr.data)})`
+            : sendErr?.message || String(sendErr);
           await postJson("/api/worker/whatsapp/ack", {
             outboxId: job.id,
             success: false,
-            error: sendErr.message,
+            error: errDetail,
           });
-          console.error(`[FAIL] Pesan outbox #${job.id} gagal:`, sendErr.message);
+          console.error(`[FAIL] Pesan outbox #${job.id} gagal:`, errDetail);
         }
         // Jitter jeda acak 2-5 detik antar pengiriman
         const jitterMs = 2000 + Math.floor(Math.random() * 3000);
@@ -102,9 +120,32 @@ async function startWorker() {
   sock = makeWASocket({
     version,
     auth: state,
+    cachedGroupMetadata: async (jid) => groupMetadataCache.get(jid),
   });
 
   sock.ev.on("creds.update", saveCreds);
+
+  sock.ev.on("groups.update", async (updates) => {
+    for (const u of updates) {
+      if (!u.id) continue;
+      try {
+        const meta = await sock.groupMetadata(u.id);
+        if (meta) groupMetadataCache.set(u.id, meta);
+      } catch {
+        // ignore
+      }
+    }
+  });
+
+  sock.ev.on("group-participants.update", async (event) => {
+    if (!event?.id) return;
+    try {
+      const meta = await sock.groupMetadata(event.id);
+      if (meta) groupMetadataCache.set(event.id, meta);
+    } catch {
+      // ignore
+    }
+  });
 
   sock.ev.on("connection.update", async (update) => {
     const { connection, lastDisconnect, qr } = update;
@@ -143,7 +184,7 @@ async function startWorker() {
 startWorker();
 setInterval(heartbeatAndProcessJobs, POLL_INTERVAL_MS);
 
-// Health check HTTP server untuk Koyeb / PaaS
+// Health check HTTP server untuk Render / Koyeb / PaaS
 const PORT = Number(process.env.PORT || 8000);
 http
   .createServer((req, res) => {
