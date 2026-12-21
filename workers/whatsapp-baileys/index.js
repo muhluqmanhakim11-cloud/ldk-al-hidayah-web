@@ -7,6 +7,7 @@ const {
 } = require("@whiskeysockets/baileys");
 const QRCode = require("qrcode");
 const fs = require("fs");
+const http = require("http");
 
 const BACKEND_URL = (process.env.BACKEND_URL || "http://localhost:3000").replace(/\/$/, "");
 const WORKER_SECRET = process.env.WORKER_SECRET || "";
@@ -141,3 +142,14 @@ async function startWorker() {
 
 startWorker();
 setInterval(heartbeatAndProcessJobs, POLL_INTERVAL_MS);
+
+// Health check HTTP server untuk Koyeb / PaaS
+const PORT = Number(process.env.PORT || 8000);
+http
+  .createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ ok: true, status: currentStatus }));
+  })
+  .listen(PORT, () => {
+    console.log(`Health check server listening on port ${PORT}`);
+  });
