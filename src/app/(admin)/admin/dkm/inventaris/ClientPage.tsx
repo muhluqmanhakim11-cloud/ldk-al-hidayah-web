@@ -2,11 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { toast } from "react-hot-toast";
-import { Plus, RefreshCw, Trash2, Edit } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Edit, QrCode, Printer } from "lucide-react";
+import QRCode from "qrcode";
 import DataTable from "@/components/admin/DataTable";
 import Modal from "@/components/admin/Modal";
 import PrintHeader from "@/components/admin/PrintHeader";
-import { Printer } from "lucide-react";
 
 export default function ClientPage() {
   const [data, setData] = useState([]);
@@ -73,6 +73,18 @@ export default function ClientPage() {
     tglAudit: new Date().toISOString().slice(0,10)
   });
 
+  const [qrModal, setQrModal] = useState<{ open: boolean; item: any; dataUrl: string }>({
+    open: false,
+    item: null,
+    dataUrl: "",
+  });
+
+  const handleOpenQr = async (row: any) => {
+    const scanUrl = `${window.location.origin}/admin/dkm/audit-inventaris/scan/${row.id}`;
+    const dataUrl = await QRCode.toDataURL(scanUrl, { width: 280, margin: 2 });
+    setQrModal({ open: true, item: row, dataUrl });
+  };
+
   const columns = [
     { header: "Kode", accessor: "kodeBarang" },
     { header: "Nama Barang", accessor: "namaBarang" },
@@ -84,6 +96,9 @@ export default function ClientPage() {
       header: "Aksi",
       accessor: (row: any) => (
         <div className="flex gap-2 print:hidden">
+          <button onClick={() => handleOpenQr(row)} title="Cetak QR Code" className="text-emerald-600 hover:text-emerald-700 p-1">
+            <QrCode size={18} />
+          </button>
           <button onClick={() => handleEdit(row)} className="text-blue-500 hover:text-blue-700 dark:text-blue-400 p-1">
             <Edit size={18} />
           </button>
@@ -223,6 +238,27 @@ export default function ClientPage() {
             <button type="submit" disabled={isSubmitting} className="px-4 py-2 text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Simpan</button>
           </div>
         </form>
+      </Modal>
+
+      <Modal isOpen={qrModal.open} onClose={() => setQrModal({ open: false, item: null, dataUrl: "" })} title={`QR Code: ${qrModal.item?.namaBarang || ""}`}>
+        <div className="flex flex-col items-center space-y-4 py-4">
+          {qrModal.dataUrl && (
+            <img src={qrModal.dataUrl} alt="QR Inventaris" className="w-60 h-60 border rounded-xl p-2 bg-white" />
+          )}
+          <div className="text-center text-sm space-y-1">
+            <p className="font-bold text-base">{qrModal.item?.namaBarang}</p>
+            <p className="text-gray-500">Lokasi: {qrModal.item?.lokasi} • Stok: {qrModal.item?.jumlah}</p>
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm flex items-center gap-2 hover:bg-emerald-700"
+            >
+              <Printer size={16} /> Cetak QR
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

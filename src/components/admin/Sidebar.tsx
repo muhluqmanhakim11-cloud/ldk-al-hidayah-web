@@ -123,6 +123,7 @@ export default function Sidebar({ session, isOpen, setIsOpen, vercelBadgeUrl }: 
     // Dewan Kemakmuran Masjid (DKM)
     { name: "Jadwal Petugas", href: "/admin/dkm/petugas", icon: CalendarDays, show: isSuperAdmin || isDkm, group: "Dewan Kemakmuran Masjid (DKM)" },
     { name: "Inventaris Masjid", href: "/admin/dkm/inventaris", icon: FileText, show: isSuperAdmin || isDkm, group: "Dewan Kemakmuran Masjid (DKM)" },
+    { name: "Audit Inventaris", href: "/admin/dkm/audit-inventaris", icon: FileText, show: isSuperAdmin || isDkm, group: "Dewan Kemakmuran Masjid (DKM)" },
     { name: "Piket Kebersihan", href: "/admin/dkm/piket", icon: FileText, show: isSuperAdmin || isDkm, group: "Dewan Kemakmuran Masjid (DKM)" },
     { name: "Catatan DKM", href: "/admin/dkm/catatan", icon: FileText, show: isSuperAdmin || isDkm, group: "Dewan Kemakmuran Masjid (DKM)" },
     

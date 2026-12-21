@@ -421,6 +421,16 @@ export const dkmInventaris = pgTable('dkm_inventaris', {
   fotoUrl: varchar('foto_url', { length: 500 }),
 });
 
+export const dkmInventarisAudit = pgTable('dkm_inventaris_audit', {
+  id: serial('id').primaryKey(),
+  inventarisId: integer('inventaris_id').notNull().references(() => dkmInventaris.id, { onDelete: 'cascade' }),
+  bulan: varchar('bulan', { length: 7 }).notNull(), // Format: YYYY-MM
+  kondisiSaatIni: text('kondisi_saat_ini').notNull(),
+  jumlahAktual: integer('jumlah_aktual'),
+  auditorName: varchar('auditor_name', { length: 255 }).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
 export const dkmPiketKebersihan = pgTable('dkm_piket_kebersihan', {
   id: serial('id').primaryKey(),
   tanggal: timestamp('tanggal').notNull(),
