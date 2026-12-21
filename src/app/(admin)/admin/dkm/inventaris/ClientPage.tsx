@@ -78,11 +78,33 @@ export default function ClientPage() {
     item: null,
     dataUrl: "",
   });
+  const [allQrItems, setAllQrItems] = useState<Array<{ id: number; namaBarang: string; dataUrl: string }>>([]);
+  const [printMode, setPrintMode] = useState<"table" | "qr">("table");
 
   const handleOpenQr = async (row: any) => {
     const scanUrl = `${window.location.origin}/admin/dkm/audit-inventaris/scan/${row.id}`;
     const dataUrl = await QRCode.toDataURL(scanUrl, { width: 280, margin: 2 });
     setQrModal({ open: true, item: row, dataUrl });
+  };
+
+  const handlePrintAllQr = async () => {
+    if (!data || data.length === 0) {
+      toast.error("Belum ada data inventaris untuk dicetak");
+      return;
+    }
+    const generated = await Promise.all(
+      data.map(async (row: any) => {
+        const scanUrl = `${window.location.origin}/admin/dkm/audit-inventaris/scan/${row.id}`;
+        const dataUrl = await QRCode.toDataURL(scanUrl, { width: 280, margin: 1 });
+        return { id: row.id, namaBarang: row.namaBarang, dataUrl };
+      })
+    );
+    setAllQrItems(generated);
+    setPrintMode("qr");
+    setTimeout(() => {
+      window.print();
+      setPrintMode("table");
+    }, 300);
   };
 
   const columns = [
@@ -161,7 +183,8 @@ export default function ClientPage() {
           <p className="text-gray-500 dark:text-gray-400 mt-1">Kelola data inventaris masjid</p>
         </div>
         <div className="flex flex-wrap gap-3 w-full md:w-auto">
-          <button onClick={() => window.print()} className="bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 px-5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-sm"><Printer size={20} /> Cetak PDF</button>
+          <button onClick={handlePrintAllQr} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-sm"><QrCode size={20} /> Cetak Semua QR</button>
+          <button onClick={() => { setPrintMode("table"); setTimeout(() => window.print(), 100); }} className="bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 px-5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-sm"><Printer size={20} /> Cetak PDF</button>
           
           <button
             onClick={handleDeleteAll}
@@ -183,9 +206,11 @@ export default function ClientPage() {
         </div>
       </div>
       
-      <PrintHeader title="Laporan Inventaris Masjid" />
+      <div className={printMode === "qr" ? "hidden" : ""}>
+        <PrintHeader title="Laporan Inventaris Masjid" />
+      </div>
 
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-6 print:shadow-none print:border-none print:p-0">
+      <div className={`bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 p-6 print:shadow-none print:border-none print:p-0 ${printMode === "qr" ? "print:hidden" : ""}`}>
         {isLoading ? (
           <div className="flex justify-center p-12 print:hidden"><RefreshCw className="animate-spin text-blue-500" /></div>
         ) : (
@@ -260,6 +285,23 @@ export default function ClientPage() {
           </div>
         </div>
       </Modal>
+
+      {/* Grid Cetak Semua QR Code (4 kolom per halaman A4) */}
+      {printMode === "qr" && allQrItems.length > 0 && (
+        <div className="hidden print:grid grid-cols-4 gap-4 p-2 bg-white text-black">
+          {allQrItems.map((item) => (
+            <div
+              key={item.id}
+              className="flex flex-col items-center justify-center p-2 border border-gray-300 rounded-lg break-inside-avoid"
+            >
+              <img src={item.dataUrl} alt={item.namaBarang} className="w-32 h-32 object-contain" />
+              <p className="mt-1.5 text-[11px] font-semibold text-center leading-tight line-clamp-2">
+                {item.namaBarang}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
