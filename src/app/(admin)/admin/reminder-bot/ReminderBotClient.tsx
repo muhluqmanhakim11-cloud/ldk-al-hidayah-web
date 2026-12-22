@@ -17,6 +17,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import TemplateManager from "./TemplateManager";
+import { DEFAULT_SHARING_SESSION_MESSAGE } from "@/lib/reminder-bot/sharing-session";
 
 interface BidangRoutingItem {
   active: boolean;
@@ -89,6 +90,7 @@ export default function ReminderBotClient() {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [sendingNow, setSendingNow] = useState(false);
+  const [sendingSharing, setSendingSharing] = useState(false);
   const [settings, setSettings] = useState<BotSettings | null>(null);
   const [divisions, setDivisions] = useState<DivisionItem[]>([]);
   const [programs, setPrograms] = useState<ProgramItem[]>([]);
@@ -232,6 +234,29 @@ export default function ReminderBotClient() {
       toast.error(err instanceof Error ? err.message : "Gagal mengirim pengingat");
     } finally {
       setSendingNow(false);
+    }
+  };
+
+  const sharingMessage =
+    settings?.templatesMilestone?.sharing_session?.group ??
+    DEFAULT_SHARING_SESSION_MESSAGE;
+
+  const handleSendSharingSession = async () => {
+    setSendingSharing(true);
+    try {
+      const res = await fetch("/api/admin/reminder-bot/sharing-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: sharingMessage }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal mengirim");
+      toast.success(data.message || "Pengingat Sharing Session masuk antrean");
+      fetchAll();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengirim");
+    } finally {
+      setSendingSharing(false);
     }
   };
 
@@ -609,6 +634,43 @@ export default function ReminderBotClient() {
             );
           })}
         </div>
+      </div>
+
+      {/* Pengingat Tambahan: Sharing Session Selasa 10.00 WIB */}
+      <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-gray-200 dark:border-slate-800 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">
+              Pengingat Sharing Session (Otomatis Setiap Selasa, 10.00 WIB)
+            </h2>
+            <p className="text-xs text-gray-500">
+              Dikirim otomatis ke Grup Kabinet setiap hari Selasa pukul 10.00 WIB via cron. Ubah teks di bawah lalu klik Simpan Pengaturan jika ingin menyesuaikan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleSendSharingSession}
+            disabled={sendingSharing || !settings.targetGroupId}
+            className="shrink-0 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+            {sendingSharing ? "Mengirim..." : "Kirim Sharing Session Sekarang"}
+          </button>
+        </div>
+        <textarea
+          rows={9}
+          value={sharingMessage}
+          onChange={(e) =>
+            setSettings({
+              ...settings,
+              templatesMilestone: {
+                ...(settings.templatesMilestone || {}),
+                sharing_session: { group: e.target.value },
+              },
+            })
+          }
+          className="w-full px-3 py-2 text-sm rounded-lg border border-gray-200 dark:border-slate-700 bg-transparent font-mono"
+        />
       </div>
 
       {/* Pesan Percobaan Manual */}

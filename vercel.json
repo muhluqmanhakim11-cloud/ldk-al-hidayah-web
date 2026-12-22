@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/reminder-bot",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/cron/sharing-session",
+      "schedule": "0 3 * * 2"
     }
   ]
 }
