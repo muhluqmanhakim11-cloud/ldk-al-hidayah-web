@@ -30,6 +30,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Outbox job not found" }, { status: 404 });
   }
 
+  // Idempoten: jika sudah berstatus sent, jangan update ulang atau buat log ganda
+  if (job.status === "sent") {
+    return NextResponse.json({ ok: true, alreadySent: true });
+  }
+
   await db
     .update(reminderBotOutbox)
     .set({

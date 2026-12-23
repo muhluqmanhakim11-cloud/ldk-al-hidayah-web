@@ -46,7 +46,7 @@ export class BaileysWorkerAdapter implements WhatsAppProviderAdapter {
       }
     }
 
-    const [inserted] = await db
+    const insertQuery = db
       .insert(reminderBotOutbox)
       .values({
         programId: payload.programId ?? null,
@@ -57,8 +57,27 @@ export class BaileysWorkerAdapter implements WhatsAppProviderAdapter {
         dedupKey: payload.dedupKey ?? null,
         triggeredBy: payload.triggeredBy,
         status: "pending",
-      })
-      .returning({ id: reminderBotOutbox.id });
+      });
+
+    const [inserted] = payload.dedupKey
+      ? await insertQuery
+          .onConflictDoNothing({ target: reminderBotOutbox.dedupKey })
+          .returning({ id: reminderBotOutbox.id })
+      : await insertQuery.returning({ id: reminderBotOutbox.id });
+
+    if (!inserted) {
+      await db.insert(reminderBotLogs).values({
+        programId: payload.programId ?? null,
+        targetGroupId: payload.targetGroupId,
+        targetLabel: payload.targetLabel ?? payload.targetGroupId,
+        message: payload.message,
+        status: "skipped",
+        providerResponse: `Duplikasi dicegah (dispatch_key: ${payload.dedupKey})`,
+        triggeredBy: payload.triggeredBy,
+        dedupKey: payload.dedupKey ?? null,
+      });
+      return { queued: false, skippedReason: "duplicate" };
+    }
 
     return { queued: true, outboxId: inserted.id };
   }

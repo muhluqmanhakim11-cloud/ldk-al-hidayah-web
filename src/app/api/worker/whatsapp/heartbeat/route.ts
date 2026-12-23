@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { reminderBotSettings, reminderBotOutbox } from "@/db/schema";
-import { eq, asc } from "drizzle-orm";
+import { reminderBotSettings } from "@/db/schema";
+import { eq, sql } from "drizzle-orm";
 
 function verifyWorkerAuth(req: Request): boolean {
   const secret = process.env.WORKER_SECRET;
@@ -36,15 +36,45 @@ export async function POST(req: Request) {
     })
     .where(eq(reminderBotSettings.id, settings.id));
 
-  const pendingJobs = await db
-    .select()
-    .from(reminderBotOutbox)
-    .where(eq(reminderBotOutbox.status, "pending"))
-    .orderBy(asc(reminderBotOutbox.createdAt))
-    .limit(10);
+  if (status !== "connected") {
+    return NextResponse.json({
+      ok: true,
+      jobs: [],
+    });
+  }
+
+  // Klaim job secara atomik agar tidak pernah diambil ulang oleh polling berikutnya atau worker lain
+  const claimedResult = await db.execute(sql`
+    WITH claimed AS (
+      SELECT id
+      FROM reminder_bot_outbox
+      WHERE status = 'pending'
+      ORDER BY created_at ASC
+      LIMIT 10
+      FOR UPDATE SKIP LOCKED
+    )
+    UPDATE reminder_bot_outbox o
+    SET status = 'processing'
+    FROM claimed
+    WHERE o.id = claimed.id
+    RETURNING
+      o.id,
+      o.program_id AS "programId",
+      o.target_group_id AS "targetGroupId",
+      o.target_label AS "targetLabel",
+      o.mentions,
+      o.message,
+      o.dedup_key AS "dedupKey",
+      o.triggered_by AS "triggeredBy",
+      o.status,
+      o.attempts,
+      o.last_error AS "lastError",
+      o.sent_at AS "sentAt",
+      o.created_at AS "createdAt"
+  `);
 
   return NextResponse.json({
     ok: true,
-    jobs: pendingJobs,
+    jobs: claimedResult.rows ?? [],
   });
 }

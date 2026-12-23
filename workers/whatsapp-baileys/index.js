@@ -21,6 +21,7 @@ let sock = null;
 let currentStatus = "disconnected";
 let currentQrDataUrl = null;
 let cachedGroups = [];
+let isPolling = false;
 const groupMetadataCache = new Map();
 
 async function postJson(path, body) {
@@ -56,7 +57,20 @@ async function refreshGroups() {
   }
 }
 
+async function ackWithRetry(body, maxRetries = 3) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await postJson("/api/worker/whatsapp/ack", body);
+    } catch (err) {
+      if (attempt === maxRetries) throw err;
+      await new Promise((r) => setTimeout(r, attempt * 1000));
+    }
+  }
+}
+
 async function heartbeatAndProcessJobs() {
+  if (isPolling) return;
+  isPolling = true;
   try {
     const data = await postJson("/api/worker/whatsapp/heartbeat", {
       status: currentStatus,
@@ -86,7 +100,7 @@ async function heartbeatAndProcessJobs() {
           }
 
           await sock.sendMessage(targetJid, payload);
-          await postJson("/api/worker/whatsapp/ack", {
+          await ackWithRetry({
             outboxId: job.id,
             success: true,
             providerResponse: warningNote || "Terkirim oleh Baileys Worker",
@@ -96,11 +110,15 @@ async function heartbeatAndProcessJobs() {
           const errDetail = sendErr?.data
             ? `${sendErr.message} (${JSON.stringify(sendErr.data)})`
             : sendErr?.message || String(sendErr);
-          await postJson("/api/worker/whatsapp/ack", {
-            outboxId: job.id,
-            success: false,
-            error: errDetail,
-          });
+          try {
+            await ackWithRetry({
+              outboxId: job.id,
+              success: false,
+              error: errDetail,
+            });
+          } catch (ackErr) {
+            console.error(`[ACK FAIL] Outbox #${job.id}:`, ackErr.message);
+          }
           console.error(`[FAIL] Pesan outbox #${job.id} gagal:`, errDetail);
         }
         // Jitter jeda acak 2-5 detik antar pengiriman
@@ -110,6 +128,8 @@ async function heartbeatAndProcessJobs() {
     }
   } catch (err) {
     console.error("Heartbeat error:", err.message);
+  } finally {
+    isPolling = false;
   }
 }
 
