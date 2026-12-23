@@ -4,6 +4,7 @@ import { dkmInventaris } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { logActivity } from "@/lib/logger";
+import { generateNextInventarisKode } from "@/lib/dkm/inventaris-code";
 
 export async function GET(req: Request) {
   try {
@@ -29,9 +30,7 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const rawKode = typeof body.kodeBarang === "string" ? body.kodeBarang.trim() : "";
-    const kodeBarang =
-      rawKode ||
-      `INV-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const kodeBarang = rawKode || (await generateNextInventarisKode());
 
     const [newData] = await db
       .insert(dkmInventaris)
@@ -57,8 +56,15 @@ export async function POST(req: Request) {
       });
     } catch(e) {}
     return NextResponse.json(newData, { status: 201 });
-  } catch (error) {
+  } catch (error: unknown) {
     console.error("POST error:", error);
+    const pgCode = (error as { code?: string })?.code;
+    if (pgCode === "23505") {
+      return NextResponse.json(
+        { error: "Kode barang sudah digunakan, silakan pakai kode lain" },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }
