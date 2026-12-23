@@ -28,10 +28,24 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const [newData] = await db.insert(dkmInventaris).values({
-      ...body,
-      tglAudit: new Date(body.tglAudit)
-    }).returning();
+    const rawKode = typeof body.kodeBarang === "string" ? body.kodeBarang.trim() : "";
+    const kodeBarang =
+      rawKode ||
+      `INV-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+    const [newData] = await db
+      .insert(dkmInventaris)
+      .values({
+        kodeBarang,
+        namaBarang: String(body.namaBarang || "").trim(),
+        kategori: typeof body.kategori === "string" && body.kategori.trim() ? body.kategori.trim() : null,
+        jumlah: Number(body.jumlah) > 0 ? Number(body.jumlah) : 1,
+        kondisi: String(body.kondisi || "Baik"),
+        lokasi: String(body.lokasi || "").trim(),
+        tglAudit: body.tglAudit ? new Date(body.tglAudit) : new Date(),
+        fotoUrl: typeof body.fotoUrl === "string" && body.fotoUrl.trim() ? body.fotoUrl.trim() : null,
+      })
+      .returning();
     
     
     try {

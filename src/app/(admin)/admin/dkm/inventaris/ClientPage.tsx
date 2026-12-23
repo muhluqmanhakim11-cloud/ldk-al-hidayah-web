@@ -166,7 +166,8 @@ export default function ClientPage() {
         fetchData();
         setFormData({ kodeBarang: "", namaBarang: "", kondisi: "Baik", jumlah: 1, lokasi: "", tglAudit: new Date().toISOString().slice(0,10) });
       } else {
-        toast.error(isEdit ? "Gagal mengubah data" : "Gagal menyimpan data");
+        const errData = await res.json().catch(() => ({}));
+        toast.error(errData?.error || (isEdit ? "Gagal mengubah data" : "Gagal menyimpan data"));
       }
     } catch (error) {
       toast.error("Terjadi kesalahan jaringan");
@@ -236,6 +237,10 @@ export default function ClientPage() {
       <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title={isEdit ? "Edit Data Inventaris" : "Tambah Data Baru"}>
         <form className="space-y-4 mt-4" onSubmit={handleSubmit}>
           <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Kode Barang <span className="text-xs font-normal text-gray-400">(opsional, otomatis jika kosong)</span></label>
+            <input type="text" placeholder="Contoh: INV-001 (kosongkan untuk otomatis)" value={formData.kodeBarang} onChange={e => setFormData({...formData, kodeBarang: e.target.value})} className="w-full border rounded-lg p-2" />
+          </div>
+          <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nama Barang</label>
             <input type="text" required value={formData.namaBarang} onChange={e => setFormData({...formData, namaBarang: e.target.value})} className="w-full border rounded-lg p-2" />
           </div>
@@ -250,7 +255,7 @@ export default function ClientPage() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Jumlah</label>
-              <input type="number" required min="1" value={formData.jumlah} onChange={e => setFormData({...formData, jumlah: parseInt(e.target.value)})} className="w-full border rounded-lg p-2" />
+              <input type="number" required min="1" value={formData.jumlah} onChange={e => setFormData({...formData, jumlah: parseInt(e.target.value, 10) || 1})} className="w-full border rounded-lg p-2" />
             </div>
           </div>
           <div>
