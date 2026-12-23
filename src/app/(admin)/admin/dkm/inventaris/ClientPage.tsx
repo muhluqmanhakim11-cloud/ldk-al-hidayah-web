@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "react-hot-toast";
-import { Plus, RefreshCw, Trash2, Edit, QrCode, Printer } from "lucide-react";
+import { Plus, RefreshCw, Trash2, Edit, QrCode, Printer, ChevronDown } from "lucide-react";
 import QRCode from "qrcode";
 import DataTable from "@/components/admin/DataTable";
 import Modal from "@/components/admin/Modal";
@@ -78,8 +78,33 @@ export default function ClientPage() {
     item: null,
     dataUrl: "",
   });
-  const [allQrItems, setAllQrItems] = useState<Array<{ id: number; namaBarang: string; dataUrl: string }>>([]);
+  const [allQrItems, setAllQrItems] = useState<Array<{ id: number; namaBarang: string; kodeBarang?: string; dataUrl: string }>>([]);
   const [printMode, setPrintMode] = useState<"table" | "qr">("table");
+  const [isQrMenuOpen, setIsQrMenuOpen] = useState(false);
+  const [recentAddedIds, setRecentAddedIds] = useState<number[]>([]);
+  const qrMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("dkm_inventaris_recent_ids");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setRecentAddedIds(parsed);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (qrMenuRef.current && !qrMenuRef.current.contains(e.target as Node)) {
+        setIsQrMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const handleOpenQr = async (row: any) => {
     const scanUrl = `${window.location.origin}/admin/dkm/audit-inventaris/scan/${row.id}`;
@@ -87,16 +112,17 @@ export default function ClientPage() {
     setQrModal({ open: true, item: row, dataUrl });
   };
 
-  const handlePrintAllQr = async () => {
-    if (!data || data.length === 0) {
+  const printQrItems = async (itemsToPrint: any[]) => {
+    if (!itemsToPrint || itemsToPrint.length === 0) {
       toast.error("Belum ada data inventaris untuk dicetak");
       return;
     }
+    setIsQrMenuOpen(false);
     const generated = await Promise.all(
-      data.map(async (row: any) => {
+      itemsToPrint.map(async (row: any) => {
         const scanUrl = `${window.location.origin}/admin/dkm/audit-inventaris/scan/${row.id}`;
         const dataUrl = await QRCode.toDataURL(scanUrl, { width: 280, margin: 1 });
-        return { id: row.id, namaBarang: row.namaBarang, dataUrl };
+        return { id: row.id, namaBarang: row.namaBarang, kodeBarang: row.kodeBarang, dataUrl };
       })
     );
     setAllQrItems(generated);
@@ -105,6 +131,18 @@ export default function ClientPage() {
       window.print();
       setPrintMode("table");
     }, 300);
+  };
+
+  const handlePrintAllQr = () => printQrItems(data);
+
+  const handlePrintRecentQr = () => {
+    const recentItems = data.filter((row: any) => recentAddedIds.includes(row.id));
+    if (recentItems.length === 0) {
+      setIsQrMenuOpen(false);
+      toast.error("Belum ada data yang baru diinputkan");
+      return;
+    }
+    printQrItems(recentItems);
   };
 
   const columns = [
@@ -161,6 +199,20 @@ export default function ClientPage() {
         })
       });
       if (res.ok) {
+        if (!isEdit) {
+          const created = await res.json().catch(() => null);
+          if (created?.id) {
+            setRecentAddedIds((prev) => {
+              const next = prev.includes(created.id) ? prev : [...prev, created.id];
+              try {
+                sessionStorage.setItem("dkm_inventaris_recent_ids", JSON.stringify(next));
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+          }
+        }
         toast.success(isEdit ? "Data berhasil diubah" : "Data berhasil disimpan");
         setIsFormOpen(false);
         fetchData();
@@ -184,7 +236,37 @@ export default function ClientPage() {
           <p className="text-gray-500 dark:text-gray-400 mt-1">Kelola data inventaris masjid</p>
         </div>
         <div className="flex flex-wrap gap-3 w-full md:w-auto">
-          <button onClick={handlePrintAllQr} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-sm"><QrCode size={20} /> Cetak Semua QR</button>
+          <div className="relative" ref={qrMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsQrMenuOpen((prev) => !prev)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-sm"
+            >
+              <QrCode size={20} /> Cetak QR <ChevronDown size={16} />
+            </button>
+            {isQrMenuOpen && (
+              <div className="absolute left-0 mt-2 w-64 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl shadow-lg z-30 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={handlePrintAllQr}
+                  className="w-full text-left px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center justify-between transition-colors"
+                >
+                  <span className="font-medium">Cetak Semua QR</span>
+                  <span className="text-xs text-gray-400">{data.length} item</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintRecentQr}
+                  className="w-full text-left px-4 py-3 text-sm text-gray-700 dark:text-gray-200 hover:bg-emerald-50 dark:hover:bg-slate-700 flex items-center justify-between border-t border-gray-100 dark:border-slate-700 transition-colors"
+                >
+                  <span className="font-medium">Cetak QR Baru Diinput</span>
+                  <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                    {data.filter((r: any) => recentAddedIds.includes(r.id)).length} item
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
           <button onClick={() => { setPrintMode("table"); setTimeout(() => window.print(), 100); }} className="bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-300 px-5 py-2.5 rounded-xl flex items-center gap-2 transition-all shadow-sm"><Printer size={20} /> Cetak PDF</button>
           
           <button
@@ -303,6 +385,9 @@ export default function ClientPage() {
               <p className="mt-1.5 text-[11px] font-semibold text-center leading-tight line-clamp-2">
                 {item.namaBarang}
               </p>
+              {item.kodeBarang && (
+                <p className="text-[10px] text-gray-500 font-mono mt-0.5">{item.kodeBarang}</p>
+              )}
             </div>
           ))}
         </div>
